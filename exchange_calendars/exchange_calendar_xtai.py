@@ -72,9 +72,9 @@ def chinese_new_year_offset(holidays):
 
 
 def evalute_tomb_sweeping_weekday_extra(dt: pd.DatetimeIndex) -> pd.DatetimeIndex:
-    """Evaluate extra tomb sweeping holdiays.
+    """Evaluate extra tomb sweeping holidays.
 
-    Evalutes extra holidays when tomb sweeping day falls on a weekday.
+    Evaluates extra holidays when tomb sweeping day falls on a weekday.
 
     Reference: Taiwan Implementation Measures for Memorial Days and Holidays 1.5.2.1
     https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0020033

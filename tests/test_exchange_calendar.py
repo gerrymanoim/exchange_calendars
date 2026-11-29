@@ -1674,7 +1674,7 @@ class ExchangeCalendarTestBase:
 
     === Fixtures ===
 
-    In accordance with the pytest framework, whilst methods are requried to
+    In accordance with the pytest framework, whilst methods are required to
     have `self` as their first argument, no method should use `self`.
     All required inputs should come by way of fixtures received to the
     test method's arguments.
@@ -2069,7 +2069,7 @@ class ExchangeCalendarTestBase:
     @pytest.fixture(scope="class")
     @classmethod
     def answers(cls, name, sides) -> abc.Iterator[dict[str, Answers]]:
-        """Dict of answers, key as side, value as corresoponding answers."""
+        """Dict of answers, key as side, value as corresponding answers."""
         yield {side: Answers(name, side) for side in sides}
 
     @pytest.fixture(scope="class")
@@ -2082,7 +2082,7 @@ class ExchangeCalendarTestBase:
     def calendars(
         cls, calendar_cls, default_answers, sides
     ) -> abc.Iterator[dict[str, ExchangeCalendar]]:
-        """Dict of calendars, key as side, value as corresoponding calendar."""
+        """Dict of calendars, key as side, value as corresponding calendar."""
         start = default_answers.first_session
         end = default_answers.last_session
         yield {side: calendar_cls(start, end, side) for side in sides}
