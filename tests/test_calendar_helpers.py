@@ -13,7 +13,6 @@ import pandas as pd
 import pytest
 from hypothesis import assume, given, settings, HealthCheck
 from hypothesis import strategies as st
-from pandas.testing import assert_index_equal
 
 from exchange_calendars import ExchangeCalendar
 from exchange_calendars import calendar_helpers as m
@@ -22,6 +21,7 @@ from exchange_calendars.calendar_helpers import UTC
 from exchange_calendars.calendar_utils import XTAEExchangeCalendar
 
 from .test_exchange_calendar import Answers
+from .test_utils import assert_index_equal
 
 # TODO: tests for next_divider_idx, previous_divider_idx, compute_minutes (#15)
 
@@ -224,7 +224,7 @@ def test_parse_timestamp_with_second(second, sides, param_name):
 def test_parse_timestamp_error_malformed(malformed, param_name, calendar):
     expected_error = TypeError if isinstance(malformed, tuple) else ValueError
     error_msg = re.escape(
-        f"Parameter `{param_name}` receieved as '{malformed}' although a Date or"
+        f"Parameter `{param_name}` received as '{malformed}' although a Date or"
         f" Minute must be passed as a pd.Timestamp or a valid single-argument"
         f" input to pd.Timestamp."
     )
@@ -237,7 +237,7 @@ def test_parse_timestamp_error_oob(
 ):
     # by default raises error if oob
     error_msg = re.escape(
-        f"Parameter `{param_name}` receieved as '{minute_too_early}' although"
+        f"Parameter `{param_name}` received as '{minute_too_early}' although"
         f" cannot be earlier than the first trading minute of calendar"
     )
     with pytest.raises(errors.MinuteOutOfBounds, match=error_msg):
@@ -249,7 +249,7 @@ def test_parse_timestamp_error_oob(
 
     # by default raises error if oob
     error_msg = re.escape(
-        f"Parameter `{param_name}` receieved as '{minute_too_late}' although"
+        f"Parameter `{param_name}` received as '{minute_too_late}' although"
         f" cannot be later than the last trading minute of calendar"
     )
     with pytest.raises(errors.MinuteOutOfBounds, match=error_msg):
@@ -338,7 +338,7 @@ def test_parse_date_errors(calendar, param_name, date_too_early, date_too_late):
 
     # by default raises error if oob
     error_msg = (
-        f"Parameter `{param_name}` receieved as '{date_too_early}' although"
+        f"Parameter `{param_name}` received as '{date_too_early}' although"
         f" cannot be earlier than the first session of calendar"
     )
     with pytest.raises(errors.DateOutOfBounds, match=re.escape(error_msg)):
@@ -349,7 +349,7 @@ def test_parse_date_errors(calendar, param_name, date_too_early, date_too_late):
 
     # by default parses oob
     error_msg = (
-        f"Parameter `{param_name}` receieved as '{date_too_late}' although"
+        f"Parameter `{param_name}` received as '{date_too_late}' although"
         f" cannot be later than the last session of calendar"
     )
     with pytest.raises(errors.DateOutOfBounds, match=re.escape(error_msg)):
@@ -1004,7 +1004,7 @@ class TestTradingIndex:
         )
         assert isinstance(index, pd.DatetimeIndex)
         assert not index.empty
-        pd.testing.assert_index_equal(index.normalize(), index)
+        assert_index_equal(index.normalize(), index, check_freq=False)
 
     # Tests for expected errors.
 
@@ -1821,7 +1821,7 @@ class TestTradingIndex:
         # verify raises wtih invalid values for `period`
         invalid_str = "X"
         error_msg = (
-            f"`period` receieved as '{invalid_str}' although takes type"
+            f"`period` received as '{invalid_str}' although takes type"
             " 'pd.Timedelta' or a 'str' that is valid as a single input"
             " to 'pd.Timedelta'. Examples of valid input: pd.Timestamp('15T'),"
             " '15min', '15T', '1H', '4h', '1D', '5s', 500ms'."
@@ -1839,7 +1839,7 @@ class TestTradingIndex:
 
         # verify raises wtih invalid values for `align` and `align_pm`
         error_msg = (
-            f"`align` receieved as '{invalid_str}' although takes type"
+            f"`align` received as '{invalid_str}' although takes type"
             f" 'pd.Timedelta' or a 'str' that is valid as a single input"
             " to 'pd.Timedelta'. Examples of valid input: pd.Timestamp('5T'),"
             " '5min', '5T', pd.Timedelta('-5T'), '-5min', '-5T'."
@@ -1848,7 +1848,7 @@ class TestTradingIndex:
             cal.trading_index(start, end, "1h", align=invalid_str)
 
         error_msg = (
-            f"`align_pm` receieved as '{invalid_str}' although takes type bool,"
+            f"`align_pm` received as '{invalid_str}' although takes type bool,"
             f" 'pd.Timedelta' or a 'str' that is valid as a single input"
             " to 'pd.Timedelta'. Examples of valid input: pd.Timestamp('5T'),"
             " '5min', '5T', pd.Timedelta('-5T'), '-5min', '-5T'."
