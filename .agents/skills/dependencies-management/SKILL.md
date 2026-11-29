@@ -72,9 +72,9 @@ Keep any changes that the hooks make. If a hook reports a violation that the hoo
 
 ### 5. Test
 
-Run the test suite:
+Run the test suite under the highest Python version that the project supports (i.e. the highest version in the `python-version` list of the matrix in @.github/workflows/build-test.yml).
 ```bash
-uv run pytest -v
+uv run --python <highest_version> pytest -v
 ```
 
 **Interpret local test results:**
@@ -97,7 +97,7 @@ Iterate on this process until:
 IMPORTANT: in this step you should not run the full test suite, rather validate fixes by re-running only the previously failing tests. Example to run a specific test:
 
 ```bash
-pytest tests/test_module.py::test_name
+uv run --python <highest_version> pytest tests/test_module.py::test_name
 ```
 
 ### 7. Raise PR
@@ -162,11 +162,9 @@ Perform the following 'tidy up' actions:
 ---
 
 **Fixable warnings**
-The following warnings are considered UNFIXABLE and you should not attempt to fix them.
-- warnings that have their origin in a dependency's code.
-- `PricesMissingWarning`.
+Warnings that have their origin in a dependency's code are considered UNFIXABLE and you should not attempt to fix them. All other warnings are considered fixable.
 
-All other warnings are considered fixable.
+A warning's origin is the file that the warning reports, not the package that issued the warning.
 
 ## Adding dependencies
 ```bash
