@@ -110,7 +110,7 @@ class XKRXExchangeCalendar(PrecomputedExchangeCalendar):
         (pd.Timestamp("2016-08-01"), time(15, 30)),
     )
 
-    # Saterday became holiday since 1998-12-07
+    # Saturday became holiday since 1998-12-07
     # https://www.hankyung.com/finance/article/1998080301961
 
     weekmask = "1111100"

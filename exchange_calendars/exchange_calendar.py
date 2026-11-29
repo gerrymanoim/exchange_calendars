@@ -182,7 +182,7 @@ class ExchangeCalendar(ABC):
         "left" - treat session open and break_start as trading minutes,
             do not treat session close or break_end as trading minutes.
         "right" - treat session close and break_end as trading minutes,
-            do not treat session open or break_start as tradng minutes.
+            do not treat session open or break_start as trading minutes.
         "both" - treat all of session open, session close, break_start
             and break_end as trading minutes.
         "neither" - treat none of session open, session close,
@@ -759,7 +759,7 @@ class ExchangeCalendar(ABC):
         """Adhoc non-standard close times.
 
         Defines non-standard close times that cannot be otherwise codified
-        within within `special_closes`.
+        within `special_closes`.
 
         Example of an event to define as an adhoc special close:
             "On 2022-02-19 due to a typhoon the exchange closed at 12:00,
@@ -785,7 +785,7 @@ class ExchangeCalendar(ABC):
     ) -> None:
         """Hook for subclass to apply changes.
 
-        Method executed by constructor prior to overwritting special dates.
+        Method executed by constructor prior to overwriting special dates.
 
         Parameters
         ----------
@@ -820,40 +820,35 @@ class ExchangeCalendar(ABC):
         any of these weekmasks includes. (If `special_weekmasks` is empty
         then the return's weekmask is the same as `weekmask`.)
 
-        The return's holidays property includes every date that is an
-        invalid day (i.e. a '0', a non-trading day) of the weekmask that
-        applies on that date, if the return's weekmask treats that day of
-        the week as valid. (Note that there are no such dates if
+        The return's holidays property includes the adhoc holidays and the
+        regular holidays. The holidays property also includes every date
+        that is an invalid day (i.e. a '0', a non-trading day) of the
+        weekmask that applies on that date, if the return's weekmask treats
+        that day of the week as valid. (Note that there are no such dates if
         `special_weekmasks` is empty.) The weekmask that applies on a date
         is the weekmask of the special weekmask period that covers the
         date. If no period covers the date, `weekmask` applies.
 
-        The holidays that the previous paragraph describes are evaluated
-        from the earlier of the calendar's `start` and 1970-01-01 through
-        the later of the calendar's `end` and 2200-12-31. Outside of this
-        range, the return treats a date as a session if the return's
-        weekmask includes the date's day of the week and the date is not a
-        holiday.
+        The regular holidays and the invalid days that the previous
+        paragraph describes are evaluated from the earlier of the
+        calendar's `start` and 1970-01-01 through the later of the
+        calendar's `end` and 2200-12-31. Outside of this range, the return
+        treats a date as a session if the return's weekmask includes the
+        date's day of the week and the date is not an adhoc holiday.
         """
-        if not self.special_weekmasks:
-            return CustomBusinessDay(
-                holidays=self.adhoc_holidays,
-                calendar=self.regular_holidays,
-                weekmask=self.weekmask,
-            )
-        # pandas evaluates `regular_holidays` from `AbstractHolidayCalendar.start_date`
-        # through `AbstractHolidayCalendar.end_date`. The weekmask holidays are
-        # evaluated over at least the same range.
         start = min(self._start, AbstractHolidayCalendar.start_date)
         end = max(self._end, AbstractHolidayCalendar.end_date)
-        weekmask, weekmask_holidays = _combine_weekmasks(
-            self.weekmask, self.special_weekmasks, start, end
-        )
-        return CustomBusinessDay(
-            holidays=[*self.adhoc_holidays, *weekmask_holidays],
-            calendar=self.regular_holidays,
-            weekmask=weekmask,
-        )
+        holidays = list(self.adhoc_holidays)
+        regular_holidays = self.regular_holidays
+        if regular_holidays is not None:
+            holidays += regular_holidays.holidays(start, end).tolist()
+        weekmask = self.weekmask
+        if self.special_weekmasks:
+            weekmask, weekmask_holidays = _combine_weekmasks(
+                self.weekmask, self.special_weekmasks, start, end
+            )
+            holidays += list(weekmask_holidays)
+        return CustomBusinessDay(holidays=holidays, weekmask=weekmask)
 
     @classmethod
     def valid_sides(cls) -> list[str]:
@@ -872,7 +867,7 @@ class ExchangeCalendar(ABC):
             "left" - Session open and break_start are trading minutes.
                 Session close and break_end are not trading minutes.
             "right" - Session close and break_end are trading minutes,
-                Session open and break_start are not tradng minutes.
+                Session open and break_start are not trading minutes.
             "both" - Session open, session close, break_start and
                 break_end are all trading minutes.
             "neither" - Session open, session close, break_start and
@@ -1608,7 +1603,7 @@ class ExchangeCalendar(ABC):
 
         nano = ts.value
         if not self.has_break or ignore_breaks:
-            # only one check requried
+            # only one check required
             bv = op_left(self.opens_nanos, nano) & op_right(nano, self.closes_nanos)
             return bool(bv.any())
 

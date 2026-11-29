@@ -169,7 +169,7 @@ def parse_timestamp(  # noqa: C901, PLR0912
 
     calendar
         ExchangeCalendar against which to evaluate out-of-bounds
-        timestamps. Only requried if `raise_oob` True of if relying on
+        timestamps. Only required if `raise_oob` True or if relying on
         `calendar` for `side`.
 
     raise_oob : default: True
@@ -339,8 +339,8 @@ def parse_date(
          Name of a parameter that was to receive a date.
 
     calendar
-        ExchangeCalendar against which to evalute out-of-bounds dates.
-        Only requried if `raise_oob` True.
+        ExchangeCalendar against which to evaluate out-of-bounds dates.
+        Only required if `raise_oob` True.
 
     raise_oob : default: True
         True to raise DateOutOfBounds if `date` is earlier than the
