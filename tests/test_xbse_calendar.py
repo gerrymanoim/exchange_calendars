@@ -5,6 +5,21 @@ from .test_exchange_calendar import ExchangeCalendarTestBase
 
 
 class TestXBSECalendar(ExchangeCalendarTestBase):
+    def test_bvb_trading_schedule(self):
+        calendar = XBSEExchangeCalendar(start="2026-01-01", end="2027-01-31")
+        for day in (
+            "2026-01-06",
+            "2026-01-07",
+            "2026-12-24",
+            "2026-12-31",
+            "2027-01-06",
+            "2027-01-07",
+        ):
+            assert not calendar.is_session(day), day
+
+        for day in ("2026-01-08", "2026-12-23", "2026-12-30", "2027-01-08"):
+            assert calendar.is_session(day), day
+
     @pytest.fixture(scope="class")
     @classmethod
     def calendar_cls(cls):
