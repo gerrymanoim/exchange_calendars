@@ -121,11 +121,19 @@ MayDayRevolution = Holiday(
     day=25,
 )
 
+
+def guemes_observance(dt: datetime.datetime) -> datetime.datetime:
+    """Move Güemes Day to Monday in the published 2026 BYMA schedule."""
+    # https://www.byma.com.ar/mercado/calendario-bursatil
+    return nearest_monday(dt) if dt.year == 2026 else dt
+
+
 MartinMiguelDeGuemesDay = Holiday(
     "Martin Miguel de Guemes Day",
     month=6,
     day=17,
     start_date="2016",
+    observance=guemes_observance,
 )
 
 NationalFlagDayTo2010 = Holiday(
@@ -205,12 +213,18 @@ ChristmasEve = christmas_eve(
 
 ChristmasDay = christmas()
 
+
+def new_years_eve_observance(dt: datetime.datetime) -> datetime.datetime | None:
+    """Exclude full closures from the New Year's Eve early closes."""
+    return None if dt.year in (2018, 2026) else dt
+
+
 NewYearsEve = Holiday(
     "New Year's Eve",
     month=12,
     day=31,
     days_of_week=WEEKDAYS,
-    observance=not_2018,
+    observance=new_years_eve_observance,
 )
 
 
@@ -230,7 +244,7 @@ class XBUEExchangeCalendar(ExchangeCalendar):
     - Good Friday
     - Labour Day
     - May Day Revolution (May 25)
-    - Martin Miguel de Guemes Day (Jun 17, 2016-present)
+    - Martin Miguel de Guemes Day (Jun 17 since 2016, Jun 15 in 2026)
     - National Flag Day (until 2010 3rd Monday in Jun, 2011-present Jun 20)
     - Independence Day (Jul 9)
     - San Martin's Day (3rd Monday in Aug)
@@ -246,7 +260,7 @@ class XBUEExchangeCalendar(ExchangeCalendar):
     Early Closes:
     Note - we are unsure if these are early closes or holidays
     - Christmas Eve
-    - New Year's Eve
+    - New Year's Eve (closed in 2018 and 2026)
     """
 
     name = "XBUE"
@@ -301,6 +315,11 @@ class XBUEExchangeCalendar(ExchangeCalendar):
             "2013-01-31",
             "2013-02-20",
             "2018-11-30",
+            # BYMA lists full closures on these dates:
+            # https://www.byma.com.ar/mercado/calendario-bursatil
+            "2026-11-09",
+            "2026-11-10",
+            "2026-12-31",
         ]
 
         # There was a string of market closures in January, 2002

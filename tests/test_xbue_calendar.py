@@ -93,6 +93,16 @@ class TestXBUECalendar(ExchangeCalendarTestBase):
             "2016-12-26",
         ]
 
+    def test_byma_schedule_2026(self):
+        cal = XBUEExchangeCalendar(start="2025-12-01", end="2027-01-08")
+        assert not cal.is_session("2026-06-15")
+        assert cal.is_session("2026-06-17")
+        assert not cal.is_session("2026-11-09")
+        assert not cal.is_session("2026-11-10")
+        assert pd.Timestamp("2025-12-31") in cal.early_closes
+        assert not cal.is_session("2026-12-31")
+        assert pd.Timestamp("2026-12-31") not in cal.early_closes
+
     @pytest.fixture
     def early_closes_sample(self):
         # Christmas Eve, New Year's Eve
