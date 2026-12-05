@@ -1,6 +1,7 @@
 from datetime import time
 from zoneinfo import ZoneInfo
 
+import pandas as pd
 from pandas.tseries.holiday import Holiday
 
 from .common_holidays import (
@@ -125,3 +126,16 @@ class XBSEExchangeCalendar(ExchangeCalendar):
                 SecondDayOfChristmas,
             ]
         )
+
+    @property
+    def adhoc_holidays(self) -> list[pd.Timestamp]:
+        # BVB lists these closures in its 2026 and 2027 schedules:
+        # https://www.bvb.ro/TradingAndStatistics/TradingSessionSchedule
+        return [
+            pd.Timestamp("2026-01-06"),
+            pd.Timestamp("2026-01-07"),
+            pd.Timestamp("2026-12-24"),
+            pd.Timestamp("2026-12-31"),
+            pd.Timestamp("2027-01-06"),
+            pd.Timestamp("2027-01-07"),
+        ]
