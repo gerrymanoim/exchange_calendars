@@ -186,6 +186,7 @@ misc_adhoc = [
     pd.Timestamp("2022-07-29"),  # Special Holiday
     pd.Timestamp("2022-10-14"),  # Special Holiday
     pd.Timestamp("2024-04-12"),  # Special Holiday
+    pd.Timestamp("2026-12-16"),  # Special Holiday
 ]
 
 # Lunar Holidays
