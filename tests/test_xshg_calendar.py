@@ -22,7 +22,7 @@ class TestXSHGCalendar(ExchangeCalendarTestBase):
 
     @pytest.fixture
     def end_bound(self):
-        yield T("2026-12-31")
+        yield T("2027-12-31")
 
     @pytest.fixture
     def regular_holidays_sample(self):
@@ -94,4 +94,23 @@ class TestXSHGCalendar(ExchangeCalendarTestBase):
             "2026-10-05",  # Part of National Day 2026
             "2026-10-06",  # Part of National Day 2026
             "2026-10-07",  # Part of National Day 2026
+            # 2027 - weekdays within the State Council holiday notice
+            "2027-01-01",  # New Year's Day 2027
+            "2027-02-05",  # Part of Chinese New Year 2027
+            "2027-02-08",  # Part of Chinese New Year 2027
+            "2027-02-09",  # Part of Chinese New Year 2027
+            "2027-02-10",  # Part of Chinese New Year 2027
+            "2027-02-11",  # Part of Chinese New Year 2027
+            "2027-02-12",  # Part of Chinese New Year 2027
+            "2027-04-05",  # Part of Qingming Festival 2027
+            "2027-05-03",  # Part of Chinese Labor Day 2027
+            "2027-05-04",  # Part of Chinese Labor Day 2027
+            "2027-05-05",  # Part of Chinese Labor Day 2027
+            "2027-06-09",  # Dragon Boat Festival 2027
+            "2027-09-15",  # Mid-Autumn Festival 2027
+            "2027-10-01",  # Part of National Day 2027
+            "2027-10-04",  # Part of National Day 2027
+            "2027-10-05",  # Part of National Day 2027
+            "2027-10-06",  # Part of National Day 2027
+            "2027-10-07",  # Part of National Day 2027
         ]
