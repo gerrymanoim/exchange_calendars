@@ -15,6 +15,27 @@ class TestXIDXCalendar(ExchangeCalendarTestBase):
     def max_session_hours(self):
         yield 6 + (5 / 6)
 
+    @pytest.fixture
+    def adhoc_holidays_sample(self):
+        yield [
+            # Independence Day joint holiday (IDX Peng-00149/BEI.POP/08-2025).
+            "2025-08-18",
+            # 2027 (IDX Peng-00169/BEI.POP/09-2026).
+            "2027-01-05",  # Isra Mikraj of Prophet Muhammad SAW
+            "2027-02-05",  # Commemoration of Chinese New Year 2578 Kongzili
+            "2027-03-08",  # Hindu Saka New Year 1949
+            "2027-03-09",  # Commemoration of Eid ul-Fitr 1448 Hijriyah
+            "2027-03-10",  # Eid ul-Fitr 1448 Hijriyah
+            "2027-03-11",  # Eid ul-Fitr 1448 Hijriyah
+            "2027-03-12",  # Commemoration of Eid ul-Fitr 1448 Hijriyah
+            "2027-03-15",  # Commemoration of Eid ul-Fitr 1448 Hijriyah
+            "2027-03-25",  # Commemoration of Good Friday
+            "2027-05-17",  # Eid al-Adha 1448 Hijriyah
+            "2027-05-18",  # Commemoration of Eid al-Adha 1448 Hijriyah
+            "2027-05-19",  # Commemoration of Vesak Day 2571 BE
+            "2027-05-20",  # Vesak Day 2571 BE
+        ]
+
     # Calendar-specific tests
 
     def test_trading_days(self, default_calendar):
@@ -32,7 +53,7 @@ class TestXIDXCalendar(ExchangeCalendarTestBase):
             2022: (250, [21, 18, 22, 20, 18, 21, 21, 22, 22, 21, 22, 22]),
             2023: (239, [21, 20, 21, 14, 21, 17, 20, 22, 20, 22, 22, 19]),
             2024: (237, [22, 18, 18, 16, 18, 18, 23, 22, 20, 23, 20, 19]),
-            2025: (237, [19, 20, 19, 16, 17, 18, 23, 21, 21, 23, 20, 20]),
+            2025: (236, [19, 20, 19, 16, 17, 18, 23, 20, 21, 23, 20, 20]),
             2026: (239, [20, 18, 17, 21, 16, 20, 23, 19, 22, 22, 21, 20]),
         }
         for year, (total_days, monthly_days) in expected_trading_days.items():
