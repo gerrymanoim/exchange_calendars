@@ -56,6 +56,7 @@ class TestXTAECalendar(ExchangeCalendarTestBase):
             "2026-09-21",  # Yom Kippur
             "2026-09-25",  # Sukkoth Eve
             "2026-10-02",  # Simchat Tora Eve
+            "2026-10-27",  # Election Day
         ]
 
     @pytest.fixture
