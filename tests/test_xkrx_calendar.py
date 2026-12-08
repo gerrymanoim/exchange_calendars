@@ -142,3 +142,45 @@ class TestXKRXCalendar(ExchangeCalendarTestBase):
     def test_feb_29_2022_in_lunar_calendar(self, default_calendar):
         # This test asserts that the following does not throw an exception.
         default_calendar.regular_holidays.holidays(date(2022, 3, 31), date(2022, 3, 31))
+
+    @pytest.mark.parametrize(
+        ("start", "end", "last_session"),
+        [
+            ("1986-01-01", "2026-12-31", "2026-12-30"),
+            ("2000-01-01", "2000-12-31", "2000-12-26"),
+            ("1956-01-01", "2050-12-31", "2050-12-29"),
+        ],
+    )
+    def test_last_session_open_not_shifted_by_missing_offset_date(
+        self, start, end, last_session
+    ):
+        cal = XKRXExchangeCalendar(start=start, end=end)
+        assert cal.sessions[-1] == T(last_session)
+        assert cal.opens.iloc[-1] == T(f"{last_session}T00:00:00Z")
+
+    def test_adjust_special_offsets_strict_raises_for_non_session(self):
+        cal = XKRXExchangeCalendar(start="1994-01-01", end="1994-01-31")
+        offsets = [(t[0], t[-1]) for t in cal.special_offsets if t[0] is not None]
+        with pytest.raises(ValueError, match="are not trading days"):
+            cal._adjust_special_offsets(  # noqa: SLF001
+                pd.DatetimeIndex(cal.sessions),
+                pd.DatetimeIndex(cal.opens),
+                offsets,
+                [],
+                T("1994-01-01"),
+                T("1994-01-31"),
+                strict=True,
+            )
+
+    def test_adjust_special_offsets_with_no_offsets(self):
+        cal = XKRXExchangeCalendar(start="2026-01-01", end="2026-12-31")
+        standard_times = pd.DatetimeIndex(cal.opens)
+        result = cal._adjust_special_offsets(  # noqa: SLF001
+            pd.DatetimeIndex(cal.sessions),
+            standard_times,
+            [],
+            [],
+            T("2026-01-01"),
+            T("2026-12-31"),
+        )
+        pd.testing.assert_index_equal(result, standard_times)
