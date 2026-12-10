@@ -3008,7 +3008,7 @@ class ExchangeCalendarTestBase:
         sides = ("left", "both", "right", "neither")
 
         # verify raises expected errors
-        oob_time = ans.first_minute - one_sec
+        oob_time = cal.first_session_open - one_sec
         for side in sides:
             with pytest.raises(errors.MinuteOutOfBounds):
                 cal.is_open_at_time(oob_time, side, ignore_breaks=True)
