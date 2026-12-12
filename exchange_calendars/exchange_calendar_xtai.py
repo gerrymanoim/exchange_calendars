@@ -445,6 +445,20 @@ class XTAIExchangeCalendar(ExchangeCalendar):
     close_times = ((None, datetime.time(13, 30)),)
 
     @property
+    def special_weekmasks(
+        self,
+    ) -> list[tuple[pd.Timestamp | None, pd.Timestamp, str]]:
+        """Include the two Saturday make-up sessions in 2018."""
+        # TWSE stopped trading on weekend make-up workdays on 2019-01-01.
+        # https://www.twse.com.tw/zh/about/company/history.html
+        return [
+            # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20180301
+            (pd.Timestamp("2018-03-26"), pd.Timestamp("2018-04-01"), "1111110"),
+            # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20181201
+            (pd.Timestamp("2018-12-17"), pd.Timestamp("2018-12-23"), "1111110"),
+        ]
+
+    @property
     def regular_holidays(self):
         return HolidayCalendar(
             [

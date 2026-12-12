@@ -15,6 +15,11 @@ class TestXTAICalendar(ExchangeCalendarTestBase):
         # The XTAI is open from 9:00AM to 1:30PM
         yield 4.5
 
+    def test_saturday_makeup_day_after_2018(
+        self, default_calendar: XTAIExchangeCalendar
+    ) -> None:
+        assert not default_calendar.is_session("2019-01-19")
+
     @pytest.fixture
     def regular_holidays_sample(self):
         yield [
@@ -63,6 +68,9 @@ class TestXTAICalendar(ExchangeCalendarTestBase):
     @pytest.fixture
     def non_holidays_sample(self):
         yield [
+            # TWSE traded on both Saturday make-up workdays in 2018.
+            "2018-03-31",
+            "2018-12-22",
             # Holidays falling on a Sat/Sun are made up on Fri/Mon respectively,
             # make sure made up in correct direction (e.g. if fell on Sat, make sure
             # Mon not a holiday / if fell on Sun, make sure Fri not a holiday).
