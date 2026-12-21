@@ -382,6 +382,7 @@ extra_holidays = pd.to_datetime(
 
 typhoons = pd.to_datetime(
     [
+        "2026-10-23",  # Typhoon Champi, https://www.twse.com.tw/staticFiles/news/news/tsecnews/8a8216d6a0fa351b01a16385573a0204.pdf
         "2024-10-03",
         "2024-10-02",
         "2024-07-25",
