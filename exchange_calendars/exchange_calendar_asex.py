@@ -18,7 +18,8 @@ from itertools import chain
 from zoneinfo import ZoneInfo
 
 import pandas as pd
-from pandas.tseries.holiday import EasterMonday, GoodFriday, Holiday
+from pandas.tseries.holiday import Easter, Holiday
+from pandas.tseries.offsets import Day
 
 from .common_holidays import (
     assumption_day,
@@ -50,6 +51,16 @@ NationalHoliday1 = Holiday(
 OrthodoxGoodFriday = orthodox_good_friday()
 
 OrthodoxEasterMonday = orthodox_easter_monday()
+
+# Western Easter holidays were only observed from 2001, so need custom
+# start year and cannot use pandas GoodFriday and EasterMonday.
+GoodFriday = Holiday(
+    "Good Friday", month=1, day=1, offset=[Easter(), Day(-2)], start_date="2001"
+)
+
+EasterMonday = Holiday(
+    "Easter Monday", month=1, day=1, offset=[Easter(), Day(1)], start_date="2001"
+)
 
 LabourDay = european_labour_day()
 
