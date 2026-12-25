@@ -37,6 +37,9 @@ class TestASEXCalendar(ExchangeCalendarTestBase):
             "2019-12-24",  # Christmas Eve
             "2019-12-25",  # Christmas Day
             "2019-12-26",  # Second Day of Christmas
+            # Western Easter holidays were first observed in 2001.
+            "2001-04-13",  # Good Friday
+            "2001-04-16",  # Easter Monday
             #
             # The Athens Stock Exchange observes Orthodox (or Eastern) Easter,
             # as well as Western Easter.  All holidays that are tethered to
@@ -92,6 +95,11 @@ class TestASEXCalendar(ExchangeCalendarTestBase):
     @pytest.fixture
     def non_holidays_sample(self):
         yield [
+            # Western Easter holidays were not observed before 2001.
+            "1999-04-02",  # Good Friday
+            "1999-04-05",  # Easter Monday
+            "2000-04-21",  # Good Friday
+            "2000-04-24",  # Easter Monday
             # Holidays NOT made up despite falling on weekend. Following ensures
             # surrounding days are not holidays.
             # New Years Day on Sunday, Jan 1st
