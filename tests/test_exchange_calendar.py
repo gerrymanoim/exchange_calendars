@@ -3762,6 +3762,27 @@ class ExchangeCalendarTestBase:
         sessions_labels = f(index)
         tm.assert_index_equal(sessions_labels, pd.DatetimeIndex(sessions).sort_values())
 
+    @pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+    def test_minutes_to_sessions_index_unit(self, default_calendar_with_answers, unit):
+        cal, ans = default_calendar_with_answers
+        if not hasattr(pd.DatetimeIndex, "as_unit"):
+            pytest.skip("requires pandas 2.0")
+        minutes, session = ans.trading_minutes[0]
+        index = pd.DatetimeIndex([minutes[0]]).as_unit(unit)
+
+        rtrn = cal.minutes_to_sessions(index)
+
+        tm.assert_index_equal(rtrn, pd.DatetimeIndex([session]))
+
+    def test_minutes_to_sessions_outside_calendar(self, default_calendar_with_answers):
+        cal, ans = default_calendar_with_answers
+        one_min = pd.Timedelta(1, "min")
+
+        with pytest.raises(ValueError, match="Previous Session: None"):
+            cal.minutes_to_sessions(pd.DatetimeIndex([ans.first_minute - one_min]))
+        with pytest.raises(ValueError, match="Next Session: None"):
+            cal.minutes_to_sessions(pd.DatetimeIndex([ans.last_minute + one_min]))
+
     # Tests for methods that evaluate or interrogate a range of sessions.
 
     def test_sessions_in_range(self, default_calendar_with_answers):
