@@ -434,7 +434,6 @@ precomputed_bse_holidays = pd.to_datetime(
         "2024-07-17",
         "2024-08-15",
         "2024-10-02",
-        "2024-11-01",
         "2024-11-15",
         "2024-11-20",  # Maharashtra Assembly Elections
         "2024-12-25",
@@ -448,7 +447,6 @@ precomputed_bse_holidays = pd.to_datetime(
         "2025-08-15",
         "2025-08-27",
         "2025-10-02",
-        "2025-10-21",
         "2025-10-22",
         "2025-11-05",
         "2025-12-25",
@@ -471,16 +469,27 @@ precomputed_bse_holidays = pd.to_datetime(
 )
 
 
+# The BSE equity notices give the continuous-trading windows in Asia/Kolkata.
+_MUHURAT_SESSIONS = (
+    # https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page=20231027-40
+    (pd.Timestamp("2023-11-12"), time(18, 15), time(19, 15)),
+    # https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page=20241019-1
+    (pd.Timestamp("2024-11-01"), time(18), time(19)),
+    # https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page=20250922-21
+    (pd.Timestamp("2025-10-21"), time(13, 45), time(14, 45)),
+    # https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page=20261019-9
+    # The close follows the general equity window for non-CAS securities.
+    (pd.Timestamp("2026-11-08"), time(14, 20), time(15, 30)),
+)
+
+
 class XBOMExchangeCalendar(PrecomputedExchangeCalendar):
     """
     Exchange calendar for the Bombay Stock Exchange (BSE, XBOM).
 
-    Open Time: 9:15 AM, Asia/Kolkata
-    Close Time: 3:30 PM, Asia/Kolkata
-
-    Due to the complexity around the BSE holidays, we are hardcoding a list
-    of holidays back to 1997, and forward through 2025. There are no known
-    early closes or late opens.
+    Regular sessions run from 09:15 to 15:30 Asia/Kolkata. The calendar
+    uses precomputed holidays from 1997 through 2026. It includes the
+    continuous-trading windows for the 2023 through 2026 Muhurat sessions.
     """
 
     name = "XBOM"
@@ -493,13 +502,41 @@ class XBOMExchangeCalendar(PrecomputedExchangeCalendar):
         return precomputed_bse_holidays
 
     @property
-    def special_weekmasks(self):
-        """
-        Returns
-        -------
-        list: List of (date, date, str) tuples that represent special
-         weekmasks that applies between dates.
-        """
+    def special_opens_adhoc(self) -> list[tuple[time, pd.DatetimeIndex]]:
+        """Return the special opens for Muhurat trading."""
+        return [
+            (opening, pd.DatetimeIndex([date]))
+            for date, opening, _ in _MUHURAT_SESSIONS
+        ]
+
+    @property
+    def special_closes_adhoc(self) -> list[tuple[time, pd.DatetimeIndex]]:
+        """Return the Muhurat closes that occur before the regular close."""
+        regular_close = self.close_times[0][1]
+        return [
+            (closing, pd.DatetimeIndex([date]))
+            for date, _, closing in _MUHURAT_SESSIONS
+            if closing < regular_close
+        ]
+
+    def apply_special_offsets(
+        self, sessions: pd.DatetimeIndex, start: pd.Timestamp, end: pd.Timestamp
+    ) -> None:
+        """Set evening close times without recording them as early closes."""
+        regular_close = self.close_times[0][1]
+        for date, _, closing in _MUHURAT_SESSIONS:
+            if start <= date <= end and closing > regular_close:
+                close = pd.Timestamp.combine(date.date(), closing).tz_localize(self.tz)
+                self._closes = self._closes.where(
+                    sessions != date, close.tz_convert("UTC")
+                )
+
+    @property
+    def special_weekmasks(
+        self,
+    ) -> list[tuple[pd.Timestamp | None, pd.Timestamp, str]]:
+        """Return the weekmasks for special weekend sessions."""
+        weekend_masks = {5: "1111110", 6: "1111101"}
         return [
             # Special trading session on Saturday, January 20, 2024.
             # https://www.bseindia.com/downloads/SPDJ_ANN/MediaReleasePDF/1470003_mediareleasespecialtradingsessionfors&pbseindices20240105.pdf
@@ -507,4 +544,9 @@ class XBOMExchangeCalendar(PrecomputedExchangeCalendar):
             # Special trading session on Saturday, February 1, 2025
             # https://www.angelone.in/news/will-bse-and-nse-be-open-on-budget-day-feb-1
             (pd.Timestamp("2025-01-27"), pd.Timestamp("2025-02-02"), "1111110"),
+            *(
+                (date, date, weekend_masks[date.day_of_week])
+                for date, _, _ in _MUHURAT_SESSIONS
+                if date.day_of_week in weekend_masks
+            ),
         ]

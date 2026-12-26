@@ -51,3 +51,30 @@ class TestXBOMCalendar(ExchangeCalendarTestBase):
             # Special trading session on Saturday, February 1, 2025.
             "2025-02-01",
         ]
+
+    @pytest.mark.parametrize(
+        ("date", "opening", "closing"),
+        [
+            ("2023-11-12", "18:15", "19:15"),
+            ("2024-11-01", "18:00", "19:00"),
+            ("2025-10-21", "13:45", "14:45"),
+            ("2026-11-08", "14:20", "15:30"),
+        ],
+    )
+    def test_muhurat_session(
+        self, default_calendar, one_minute, date, opening, closing
+    ):
+        cal = default_calendar
+        market_open = T(f"{date} {opening}").tz_localize("Asia/Kolkata")
+        market_close = T(f"{date} {closing}").tz_localize("Asia/Kolkata")
+
+        assert cal.is_session(date)
+        assert cal.session_open_close(date) == (market_open, market_close)
+        assert not cal.is_trading_minute(market_open - one_minute)
+        assert cal.is_trading_minute(market_open)
+        assert cal.is_trading_minute(market_close - one_minute)
+        assert not cal.is_trading_minute(market_close + one_minute)
+
+    @pytest.mark.parametrize("date", ["2023-11-11", "2025-10-22", "2026-11-07"])
+    def test_muhurat_neighboring_closures(self, default_calendar, date):
+        assert not default_calendar.is_session(date)
