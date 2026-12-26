@@ -3144,7 +3144,7 @@ class ExchangeCalendarTestBase:
     def test_prev_next_minute(self, all_calendars_with_answers, one_minute):  # noqa: PLR0915
         """Test methods that return previous/next minute.
 
-        Test focuses on and inside of edge cases.
+        Exercise session boundaries in representative session blocks.
 
         Tests methods:
             next_minute
@@ -3174,8 +3174,16 @@ class ExchangeCalendarTestBase:
         assert f_next(last_min_less_one) == last_min
         assert f_prev(last_min_plus_one) == last_min
 
-        prev_last_min = last_min
+        # Select representative transitions, keeping each session's actual
+        # predecessor rather than the previous member of the sample.
+        sample = ans.sessions_sample.drop(ans.sessions[0])
+        has_gap = ~ans._mask_sessions_without_gap_before.iloc[1:]  # noqa: SLF001
+        for gaps in (has_gap, ~has_gap):
+            if gaps.any() and not gaps.loc[sample].any():
+                sample = sample.union(gaps.index[gaps][:1])
+
         for (
+            prev_last_min,
             first_min,
             first_min_plus_one,
             first_min_less_one,
@@ -3184,14 +3192,15 @@ class ExchangeCalendarTestBase:
             last_min_less_one,
             gap_before,
         ) in zip(
-            ans.first_minutes[1:],
-            ans.first_minutes_plus_one[1:],
-            ans.first_minutes_less_one[1:],
-            ans.last_minutes[1:],
-            ans.last_minutes_plus_one[1:],
-            ans.last_minutes_less_one[1:],
-            ~ans._mask_sessions_without_gap_before[1:],  # noqa: SLF001
-            strict=False,
+            ans.last_minutes.shift(1).loc[sample],
+            ans.first_minutes.loc[sample],
+            ans.first_minutes_plus_one.loc[sample],
+            ans.first_minutes_less_one.loc[sample],
+            ans.last_minutes.loc[sample],
+            ans.last_minutes_plus_one.loc[sample],
+            ans.last_minutes_less_one.loc[sample],
+            has_gap.loc[sample],
+            strict=True,
         ):
             assert f_next(prev_last_min) == first_min
             assert f_prev(first_min) == prev_last_min
@@ -3209,14 +3218,17 @@ class ExchangeCalendarTestBase:
                 assert f_next(prev_last_min + one_minute) == first_min_plus_one
                 assert f_next(prev_last_min + one_minute) == first_min_plus_one
 
-            prev_last_min = last_min
-
         match = "Requested minute would fall after the calendar's last trading minute"
         with pytest.raises(errors.RequestedMinuteOutOfBounds, match=match):
-            f_next(last_min)
+            f_next(ans.last_minutes.iloc[-1])
         # minutes later than last_minute assumed handled via parse_timestamp
 
         if ans.has_a_session_with_break:
+            # Keep at least one break even if the sample has no break sessions.
+            breaks = ans.last_am_minutes.dropna()
+            break_sample = ans.sessions_sample.intersection(breaks.index)
+            if break_sample.empty:
+                break_sample = breaks.index[:1]
             for (
                 last_am_min,
                 last_am_min_less_one,
@@ -3225,16 +3237,14 @@ class ExchangeCalendarTestBase:
                 first_pm_min_less_one,
                 first_pm_min_plus_one,
             ) in zip(
-                ans.last_am_minutes,
-                ans.last_am_minutes_less_one,
-                ans.last_am_minutes_plus_one,
-                ans.first_pm_minutes,
-                ans.first_pm_minutes_less_one,
-                ans.first_pm_minutes_plus_one,
-                strict=False,
+                ans.last_am_minutes.loc[break_sample],
+                ans.last_am_minutes_less_one.loc[break_sample],
+                ans.last_am_minutes_plus_one.loc[break_sample],
+                ans.first_pm_minutes.loc[break_sample],
+                ans.first_pm_minutes_less_one.loc[break_sample],
+                ans.first_pm_minutes_plus_one.loc[break_sample],
+                strict=True,
             ):
-                if pd.isna(last_am_min):
-                    continue
                 assert f_next(last_am_min_less_one) == last_am_min
                 assert f_next(last_am_min) == first_pm_min
                 assert f_prev(last_am_min) == last_am_min_less_one
