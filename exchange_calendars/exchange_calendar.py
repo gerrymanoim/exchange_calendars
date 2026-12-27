@@ -2100,7 +2100,7 @@ class ExchangeCalendar(ABC):
 
         if self._minute_oob(minute):
             if minute.value < self.minutes_nanos[0]:
-                errors.RequestedMinuteOutOfBounds(self, too_early=True)
+                raise errors.RequestedMinuteOutOfBounds(self, too_early=True)
             if minute.value > self.minutes_nanos[-1]:
                 raise errors.RequestedMinuteOutOfBounds(self, too_early=False)
 
