@@ -195,12 +195,12 @@ class NotTradingMinuteError(ValueError):
         if self.minute < self.calendar.first_minute:
             msg += (
                 " is earlier than the first trading minute of calendar"
-                f" '{self.calendar.name}' ('{self.calendar.first_session}')."
+                f" '{self.calendar.name}' ('{self.calendar.first_minute}')."
             )
         elif self.minute > self.calendar.last_minute:
             msg += (
                 " is later than the last trading minute of calendar"
-                f" '{self.calendar.name}' ('{self.calendar.last_session}')."
+                f" '{self.calendar.name}' ('{self.calendar.last_minute}')."
             )
         else:
             msg += f" is not a trading minute of calendar '{self.calendar.name}'."
