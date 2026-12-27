@@ -143,7 +143,7 @@ class DateOutOfBounds(ValueError):
         self.param_name = param_name
 
     def __str__(self) -> str:
-        msg = f"Parameter `{self.param_name}` receieved as '{self.date}' although"
+        msg = f"Parameter `{self.param_name}` received as '{self.date}' although"
         if self.date < self.calendar.first_session:
             msg += (
                 " cannot be earlier than the first session of calendar"
@@ -232,7 +232,7 @@ class MinuteOutOfBounds(ValueError):
         self.param_name = param_name
 
     def __str__(self) -> str:
-        msg = f"Parameter `{self.param_name}` receieved as '{self.minute}' although"
+        msg = f"Parameter `{self.param_name}` received as '{self.minute}' although"
         if self.minute < self.calendar.first_minute:
             msg += (
                 " cannot be earlier than the first trading minute of calendar"

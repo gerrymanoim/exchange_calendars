@@ -2,12 +2,9 @@ from datetime import time
 from zoneinfo import ZoneInfo
 
 import pandas as pd
-import functools
 
-from pandas.tseries.offsets import CustomBusinessDay
 
 from .precomputed_exchange_calendar import PrecomputedExchangeCalendar
-from .pandas_extensions.offsets import MultipleWeekmaskCustomBusinessDay
 
 """
 References for precomputed BSE/NSE holidays:
@@ -522,18 +519,3 @@ class XBOMExchangeCalendar(PrecomputedExchangeCalendar):
             # https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page=20260116-33
             (pd.Timestamp("2026-01-26"), pd.Timestamp("2026-02-01"), "1111101"),
         ]
-
-    @functools.cached_property
-    def day(self):
-        if self.special_weekmasks:
-            return MultipleWeekmaskCustomBusinessDay(
-                holidays=self.adhoc_holidays,
-                calendar=self.regular_holidays,
-                weekmask=self.weekmask,
-                weekmasks=self.special_weekmasks,
-            )
-        return CustomBusinessDay(
-            holidays=self.adhoc_holidays,
-            calendar=self.regular_holidays,
-            weekmask=self.weekmask,
-        )

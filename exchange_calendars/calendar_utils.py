@@ -274,7 +274,7 @@ class ExchangeCalendarDispatcher:
             "left" - treat session open and break_start as trading minutes,
                 do not treat session close or break_end as trading minutes.
             "right" - treat session close and break_end as trading minutes,
-                do not treat session open or break_start as tradng minutes.
+                do not treat session open or break_start as trading minutes.
             "both" - treat all of session open, session close, break_start
                 and break_end as trading minutes.
             "neither" - treat none of session open, session close,

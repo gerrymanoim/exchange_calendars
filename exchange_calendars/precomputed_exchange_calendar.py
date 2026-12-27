@@ -8,7 +8,7 @@ from .exchange_calendar import ExchangeCalendar
 
 class PrecomputedExchangeCalendar(ExchangeCalendar):
     """
-    Used to model an exchange calendar whose holidays inlcude holidays that
+    Used to model an exchange calendar whose holidays include holidays that
     are precomputed and hardcoded.
     """
 

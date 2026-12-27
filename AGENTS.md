@@ -83,8 +83,7 @@ exchange_calendars/
 ├── exchange_calendars/
 │   ├── pandas_extensions/
 │   │   ├── holiday.py
-│   │   ├── korean_holiday.py
-│   │   └── offsets.py
+│   │   └── korean_holiday.py
 │   ├── utils/
 │   │   └── pandas_utils.py
 │   ├── always_open.py
@@ -311,6 +310,13 @@ documentation.
 'DO NOT BLOAT' (above) concerns what is documented, not how it is written. It does not
 license compression: do not add content, but where making the structure of a sentence
 explicit takes more words, use more words.
+
+#### Terminology
+
+In all documentation, use the following terms as defined here:
+- "weekday" means a day from Monday to Friday (as `WEEKDAYS` of
+  @exchange_calendars/exchange_calendar.py).
+- "day of the week" means any day from Monday to Sunday.
 
 ### Comments
 

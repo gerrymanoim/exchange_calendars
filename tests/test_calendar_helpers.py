@@ -13,7 +13,6 @@ import pandas as pd
 import pytest
 from hypothesis import assume, given, settings, HealthCheck
 from hypothesis import strategies as st
-from pandas.testing import assert_index_equal
 
 from exchange_calendars import ExchangeCalendar
 from exchange_calendars import calendar_helpers as m
@@ -22,6 +21,7 @@ from exchange_calendars.calendar_helpers import UTC
 from exchange_calendars.calendar_utils import XTAEExchangeCalendar
 
 from .test_exchange_calendar import Answers
+from .test_utils import assert_index_equal
 
 # TODO: tests for next_divider_idx, previous_divider_idx, compute_minutes (#15)
 
@@ -224,7 +224,7 @@ def test_parse_timestamp_with_second(second, sides, param_name):
 def test_parse_timestamp_error_malformed(malformed, param_name, calendar):
     expected_error = TypeError if isinstance(malformed, tuple) else ValueError
     error_msg = re.escape(
-        f"Parameter `{param_name}` receieved as '{malformed}' although a Date or"
+        f"Parameter `{param_name}` received as '{malformed}' although a Date or"
         f" Minute must be passed as a pd.Timestamp or a valid single-argument"
         f" input to pd.Timestamp."
     )
@@ -237,7 +237,7 @@ def test_parse_timestamp_error_oob(
 ):
     # by default raises error if oob
     error_msg = re.escape(
-        f"Parameter `{param_name}` receieved as '{minute_too_early}' although"
+        f"Parameter `{param_name}` received as '{minute_too_early}' although"
         f" cannot be earlier than the first trading minute of calendar"
     )
     with pytest.raises(errors.MinuteOutOfBounds, match=error_msg):
@@ -249,7 +249,7 @@ def test_parse_timestamp_error_oob(
 
     # by default raises error if oob
     error_msg = re.escape(
-        f"Parameter `{param_name}` receieved as '{minute_too_late}' although"
+        f"Parameter `{param_name}` received as '{minute_too_late}' although"
         f" cannot be later than the last trading minute of calendar"
     )
     with pytest.raises(errors.MinuteOutOfBounds, match=error_msg):
@@ -338,7 +338,7 @@ def test_parse_date_errors(calendar, param_name, date_too_early, date_too_late):
 
     # by default raises error if oob
     error_msg = (
-        f"Parameter `{param_name}` receieved as '{date_too_early}' although"
+        f"Parameter `{param_name}` received as '{date_too_early}' although"
         f" cannot be earlier than the first session of calendar"
     )
     with pytest.raises(errors.DateOutOfBounds, match=re.escape(error_msg)):
@@ -349,7 +349,7 @@ def test_parse_date_errors(calendar, param_name, date_too_early, date_too_late):
 
     # by default parses oob
     error_msg = (
-        f"Parameter `{param_name}` receieved as '{date_too_late}' although"
+        f"Parameter `{param_name}` received as '{date_too_late}' although"
         f" cannot be later than the last session of calendar"
     )
     with pytest.raises(errors.DateOutOfBounds, match=re.escape(error_msg)):
@@ -533,16 +533,43 @@ class TestTradingIndex:
         slice of Answers fall later than the left side of the first
         interval of the next session/subsession?
         """
-        can_overlap = False
         if has_break:
             duration = ans.break_starts[slc] - ans.opens[slc].dt.ceil(align)
             gap = ans.break_ends[slc].dt.ceil(align_pm) - ans.break_starts[slc]
-            can_overlap = (gap < duration).any()
-        if not can_overlap:
-            duration = ans.closes[slc] - ans.opens[slc].dt.ceil(align)
-            gap = ans.opens.shift(-1)[slc].dt.ceil(align) - ans.closes[slc]
-            can_overlap = (gap < duration).any()
-        return can_overlap
+            # The first comment below explains this check, with the morning
+            # subsession in place of the session and the break in place of the gap.
+            if (gap < duration).any():
+                return True
+
+        opens = ans.opens.dt.ceil(align)
+        duration = ans.closes[slc] - opens[slc]
+        gap = opens.shift(-1)[slc] - ans.closes[slc]
+        # A session will overlap with the next session if the right side of
+        # the session's last interval extends beyond the session's close by
+        # more than ("at least" if closed is "both") the gap between the
+        # session's close and the next session's open. Of the periods that are
+        # no longer than the session's duration, the one that extends the last
+        # interval furthest beyond the close is one minute shorter than the
+        # duration (periods and session times are whole minutes). The last
+        # interval then extends 'period minus one minute' beyond the close,
+        # i.e. two minutes less than the duration. Overlaps of this nature are
+        # accounted for by checking if `gap` is less than `duration` (a check
+        # that is slightly wider than necessary).
+        multi_interval_session_can_overlap = (gap < duration).any()
+        # A session will overlap with the next session if the period is
+        # at least as long as ("longer than" if closed is "right") the
+        # difference between the session's open and the next session's open.
+        # This difference can be less than the maximum possible period (a
+        # minute short of 24 hours) if the next session opens at an earlier
+        # time of day than the session (all in terms of UTC), for example
+        # if a spring DST change brings the next session's UTC open forward
+        # by an hour. Overlaps of this nature are accounted for by checking
+        # if `duration + gap` is less than or equal to the maximum possible
+        # period.
+        one_interval_session_can_overlap = (
+            duration + gap <= ONE_DAY - ONE_MINUTE
+        ).any()
+        return multi_interval_session_can_overlap or one_interval_session_can_overlap
 
     @staticmethod
     def evaluate_overrun(
@@ -977,7 +1004,7 @@ class TestTradingIndex:
         )
         assert isinstance(index, pd.DatetimeIndex)
         assert not index.empty
-        pd.testing.assert_index_equal(index.normalize(), index)
+        assert_index_equal(index.normalize(), index, check_freq=False)
 
     # Tests for expected errors.
 
@@ -987,11 +1014,11 @@ class TestTradingIndex:
     def test_overlap_error_fuzz(self, data, name, calendars, answers, closed, one_min):
         """Fuzz for expected IndicesOverlapError.
 
-        NB. Test should exclude calendars, such as "XLON", for which
-        indices cannot overlap. These are calendars where a
-        session/subsession duration is less than the subsequent gap
-        between that session/subsession and the next. Passing any slice of
-        the answers for such a calendar to `could_overlap` would return
+        NB. Test should exclude calendars for which indices cannot overlap.
+        These are calendars in which every session/subsession is shorter
+        than the gap that follows it and in which every session opens at
+        least one day after the previous session opens. Passing any slice
+        of the answers for such a calendar to `could_overlap` would return
         False. That such calendars cannot have overlapping indices is
         verified by `test_indices_fuzz` and `test_intervals_fuzz` which
         place no restraints on the period that these calendars can be
@@ -1794,7 +1821,7 @@ class TestTradingIndex:
         # verify raises wtih invalid values for `period`
         invalid_str = "X"
         error_msg = (
-            f"`period` receieved as '{invalid_str}' although takes type"
+            f"`period` received as '{invalid_str}' although takes type"
             " 'pd.Timedelta' or a 'str' that is valid as a single input"
             " to 'pd.Timedelta'. Examples of valid input: pd.Timestamp('15T'),"
             " '15min', '15T', '1H', '4h', '1D', '5s', 500ms'."
@@ -1812,7 +1839,7 @@ class TestTradingIndex:
 
         # verify raises wtih invalid values for `align` and `align_pm`
         error_msg = (
-            f"`align` receieved as '{invalid_str}' although takes type"
+            f"`align` received as '{invalid_str}' although takes type"
             f" 'pd.Timedelta' or a 'str' that is valid as a single input"
             " to 'pd.Timedelta'. Examples of valid input: pd.Timestamp('5T'),"
             " '5min', '5T', pd.Timedelta('-5T'), '-5min', '-5T'."
@@ -1821,7 +1848,7 @@ class TestTradingIndex:
             cal.trading_index(start, end, "1h", align=invalid_str)
 
         error_msg = (
-            f"`align_pm` receieved as '{invalid_str}' although takes type bool,"
+            f"`align_pm` received as '{invalid_str}' although takes type bool,"
             f" 'pd.Timedelta' or a 'str' that is valid as a single input"
             " to 'pd.Timedelta'. Examples of valid input: pd.Timestamp('5T'),"
             " '5min', '5T', pd.Timedelta('-5T'), '-5min', '-5T'."

@@ -111,7 +111,7 @@ Include the lead-in and the checkboxes exactly as shown, unticked. The checkboxe
 
 Inside the `<details>` block, write the PR body that you would otherwise have written. Follow whatever other skills, templates and conventions apply to it, and end it with your usual closing attribution line, unchanged.
 
-The `<summary>` label names the model that wrote the detail. It gives the provider or product family, the model name and the effort level, for example `Claude Opus 5.5 Medium`. State each part to the best of your knowledge - you are not required to be certain of it. If you cannot include:
+The `<summary>` label names the model that wrote the detail. It gives the provider or product family, the model name and the effort level, for example `Claude Opus 5.5 Medium`. State each part to the best of your knowledge - you are not required to be certain of it. If you do not know:
 - the model name, write the placeholder `{Name Model here}` in its place for the contributor to complete, for example `Claude {Name Model here}`.
 - the effort level, leave it out rather than guess.
 

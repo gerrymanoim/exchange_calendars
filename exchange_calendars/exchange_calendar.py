@@ -182,7 +182,7 @@ class ExchangeCalendar(ABC):
         "left" - treat session open and break_start as trading minutes,
             do not treat session close or break_end as trading minutes.
         "right" - treat session close and break_end as trading minutes,
-            do not treat session open or break_start as tradng minutes.
+            do not treat session open or break_start as trading minutes.
         "both" - treat all of session open, session close, break_start
             and break_end as trading minutes.
         "neither" - treat none of session open, session close,
@@ -324,6 +324,8 @@ class ExchangeCalendar(ABC):
                 f" '{start}' and `end` as '{end}'."
             )
 
+        # `day` reads the parsed `start` and `end`.
+        self._start, self._end = start, end
         _all_days = pd.date_range(start, end, freq=self.day)  # session labels
         if _all_days.empty:
             raise errors.NoSessionsError(calendar_name=self.name, start=start, end=end)
@@ -402,10 +404,18 @@ class ExchangeCalendar(ABC):
             ),
         )
 
-        self.opens_nanos = self.schedule.open.values.astype(np.int64)
-        self.break_starts_nanos = self.schedule.break_start.values.astype(np.int64)
-        self.break_ends_nanos = self.schedule.break_end.values.astype(np.int64)
-        self.closes_nanos = self.schedule.close.values.astype(np.int64)
+        self.opens_nanos = (
+            self.schedule.open.dt.tz_convert(None).to_numpy().astype(np.int64)
+        )
+        self.break_starts_nanos = (
+            self.schedule.break_start.dt.tz_convert(None).to_numpy().astype(np.int64)
+        )
+        self.break_ends_nanos = (
+            self.schedule.break_end.dt.tz_convert(None).to_numpy().astype(np.int64)
+        )
+        self.closes_nanos = (
+            self.schedule.close.dt.tz_convert(None).to_numpy().astype(np.int64)
+        )
 
         _check_breaks_match(self.break_starts_nanos, self.break_ends_nanos)
 
@@ -420,7 +430,7 @@ class ExchangeCalendar(ABC):
             self._early_closes = _special_closes.index
 
     # --------------- Calendar definition methods/properties --------------
-    # Methods and properties in this section should be overriden or
+    # Methods and properties in this section should be overridden or
     # extended by subclass if and as required.
 
     @property
@@ -549,15 +559,64 @@ class ExchangeCalendar(ABC):
 
     @property
     def weekmask(self) -> str:
-        """Indicator of weekdays on which the exchange is open.
+        """Indicator of the days of the week on which the exchange is open.
+
+        This is the latest weekmask. It is applied to every date that
+        is not covered by a special weekmask (see `special_weekmasks`).
+
+        The weekmask is a string of seven '1's and '0's (Monday first), in
+        which '1' marks a day of the week on which the exchange is open.
 
         Default is '1111100' (i.e. Monday-Friday).
-
-        See Also
-        --------
-        numpy.busdaycalendar
         """
         return "1111100"
+
+    @property
+    def special_weekmasks(
+        self,
+    ) -> list[tuple[pd.Timestamp | None, pd.Timestamp, str]]:
+        """Weekmasks that apply in place of `weekmask` over given periods.
+
+        Example of what would be defined as special weekmasks:
+            "Until 1998-12-06 the exchange was open from Monday to
+            Saturday. From 1998-12-07 to 2026-01-04 the exchange was open
+            from Sunday to Thursday. From 2026-01-05 the exchange is open
+            from Monday to Friday. In the week from 2026-03-02 to
+            2026-03-08 the exchange was also open on the Saturday".
+
+            `weekmask` defined as "1111100"
+
+            returned value:
+                [
+                    (None, pd.Timestamp("1998-12-06"), "1111110"),
+                    (
+                        pd.Timestamp("1998-12-07"),
+                        pd.Timestamp("2026-01-04"),
+                        "1111001",
+                    ),
+                    (
+                        pd.Timestamp("2026-03-02"),
+                        pd.Timestamp("2026-03-08"),
+                        "1111110",
+                    ),
+                ]
+
+        Returns
+        -------
+        list[tuple[pd.Timestamp | None, pd.Timestamp, str]]:
+            List of tuples each describing a period over which a special
+            weekmask applies in place of `weekmask`:
+                [0] First date of the period, or None if the period has
+                no first date. (Must be timezone-naive.)
+
+                [1] Last date of the period. (Must be timezone-naive.)
+
+                [2] Weekmask that applies over the period, for example
+                '0111110' (i.e. Tuesday-Saturday).
+
+            Periods must not overlap.
+        """
+        return []
 
     @property
     def open_offset(self) -> int:
@@ -626,12 +685,12 @@ class ExchangeCalendar(ABC):
                 as [0]. As either:
                     HolidayCalendar: defines annual dates by rules.
 
-                    int : integer defines a weekday with a regular
+                    int : integer defines a day of the week with a regular
                     non-standard open (0 - Monday, ..., 6 - Sunday).
 
             The same date may be described by more than one tuple, for
             example, if a late open on an annual holiday coincides with
-            a weekday late open. In this case the time assigned to the
+            a weekly late open. In this case the time assigned to the
             date will be that defined by the tuple with the lowest index
             in the returned list.
         """
@@ -644,7 +703,7 @@ class ExchangeCalendar(ABC):
         """Adhoc non-standard open times.
 
         Defines non-standard open times that cannot be otherwise codified
-        within within `special_opens`.
+        within `special_opens`.
 
         Example of an event to define as an adhoc special open:
             "On 2022-02-14 due to a typhoon the exchange opened at 13:00,
@@ -682,12 +741,12 @@ class ExchangeCalendar(ABC):
                 as [0]. As either:
                     HolidayCalendar: defines annual dates by rules.
 
-                    int : integer defines a weekday with a regular
+                    int : integer defines a day of the week with a regular
                     non-standard close (0 - Monday, ..., 6 - Sunday).
 
             The same date may be described by more than one tuple, for
             example, if an early close on an annual holiday coincides with
-            a weekday early close. In this case the time assigned to the
+            a weekly early close. In this case the time assigned to the
             date will be that defined by the tuple with the lowest index
             in the returned list.
         """
@@ -700,7 +759,7 @@ class ExchangeCalendar(ABC):
         """Adhoc non-standard close times.
 
         Defines non-standard close times that cannot be otherwise codified
-        within within `special_closes`.
+        within `special_closes`.
 
         Example of an event to define as an adhoc special close:
             "On 2022-02-19 due to a typhoon the exchange closed at 12:00,
@@ -726,7 +785,7 @@ class ExchangeCalendar(ABC):
     ) -> None:
         """Hook for subclass to apply changes.
 
-        Method executed by constructor prior to overwritting special dates.
+        Method executed by constructor prior to overwriting special dates.
 
         Parameters
         ----------
@@ -746,19 +805,50 @@ class ExchangeCalendar(ABC):
         return
 
     # ------------------------------------------------------------------
-    # -- NO method below this line should be overriden on a subclass! --
+    # -- NO method below this line should be overridden on a subclass! --
     # ------------------------------------------------------------------
 
     # Methods and properties that define calendar (continued...).
 
     @functools.cached_property
     def day(self) -> CustomBusinessDay:
-        """CustomBusinessDay instance representing calendar sessions."""
-        return CustomBusinessDay(
-            holidays=self.adhoc_holidays,
-            calendar=self.regular_holidays,
-            weekmask=self.weekmask,
-        )
+        """CustomBusinessDay instance representing calendar sessions.
+
+        The return's weekmask property is the combined weekmask of
+        `weekmask` and each special weekmask defined by
+        `special_weekmasks`, i.e. it includes every day of the week that
+        any of these weekmasks includes. (If `special_weekmasks` is empty
+        then the return's weekmask is the same as `weekmask`.)
+
+        The return's holidays property includes the adhoc holidays and the
+        regular holidays. The holidays property also includes every date
+        that is an invalid day (i.e. a '0', a non-trading day) of the
+        weekmask that applies on that date, if the return's weekmask treats
+        that day of the week as valid. (Note that there are no such dates if
+        `special_weekmasks` is empty.) The weekmask that applies on a date
+        is the weekmask of the special weekmask period that covers the
+        date. If no period covers the date, `weekmask` applies.
+
+        The regular holidays and the invalid days that the previous
+        paragraph describes are evaluated from the earlier of the
+        calendar's `start` and 1970-01-01 through the later of the
+        calendar's `end` and 2200-12-31. Outside of this range, the return
+        treats a date as a session if the return's weekmask includes the
+        date's day of the week and the date is not an adhoc holiday.
+        """
+        start = min(self._start, AbstractHolidayCalendar.start_date)
+        end = max(self._end, AbstractHolidayCalendar.end_date)
+        holidays = list(self.adhoc_holidays)
+        regular_holidays = self.regular_holidays
+        if regular_holidays is not None:
+            holidays += regular_holidays.holidays(start, end).tolist()
+        weekmask = self.weekmask
+        if self.special_weekmasks:
+            weekmask, weekmask_holidays = _combine_weekmasks(
+                self.weekmask, self.special_weekmasks, start, end
+            )
+            holidays += list(weekmask_holidays)
+        return CustomBusinessDay(holidays=holidays, weekmask=weekmask)
 
     @classmethod
     def valid_sides(cls) -> list[str]:
@@ -777,7 +867,7 @@ class ExchangeCalendar(ABC):
             "left" - Session open and break_start are trading minutes.
                 Session close and break_end are not trading minutes.
             "right" - Session close and break_end are trading minutes,
-                Session open and break_start are not tradng minutes.
+                Session open and break_start are not trading minutes.
             "both" - Session open, session close, break_start and
                 break_end are all trading minutes.
             "neither" - Session open, session close, break_start and
@@ -939,7 +1029,7 @@ class ExchangeCalendar(ABC):
     @functools.cached_property
     def minutes_nanos(self) -> np.ndarray:
         """All trading minutes as nanoseconds."""
-        return self.minutes.values.astype(np.int64)
+        return self.minutes.tz_convert(None).to_numpy().astype(np.int64)
 
     # Calendar properties.
 
@@ -1513,7 +1603,7 @@ class ExchangeCalendar(ABC):
 
         nano = ts.value
         if not self.has_break or ignore_breaks:
-            # only one check requried
+            # only one check required
             bv = op_left(self.opens_nanos, nano) & op_right(nano, self.closes_nanos)
             return bool(bv.any())
 
@@ -2153,7 +2243,8 @@ class ExchangeCalendar(ABC):
             raise ValueError("`index` must be ordered.")
         # Find the indices of the previous first session minute and the next
         # last session minute for each minute.
-        index_nanos = minutes.values.astype(np.int64)
+        utc_minutes = minutes if minutes.tz is None else minutes.tz_convert(None)
+        index_nanos = utc_minutes.to_numpy().astype(np.int64)
         first_min_nanos = self.first_minutes_nanos
         last_min_nanos = self.last_minutes_nanos
         prev_first_mins_idxs = (
@@ -2381,7 +2472,7 @@ class ExchangeCalendar(ABC):
         longer the range of dates covered and/or the shorter the period
         (i.e. higher the frequency), the longer the execution. Whilst an
         index with 4000 indices might be created in a couple of
-        miliseconds, a high frequency index with 2 million indices might
+        milliseconds, a high frequency index with 2 million indices might
         take a second or two.
 
         Parameters
@@ -2634,7 +2725,7 @@ class ExchangeCalendar(ABC):
                 period = pd.Timedelta(period)
             except ValueError:
                 msg = (
-                    f"`period` receieved as '{period}' although takes type"
+                    f"`period` received as '{period}' although takes type"
                     " 'pd.Timedelta' or a 'str' that is valid as a single input"
                     " to 'pd.Timedelta'. Examples of valid input: pd.Timestamp('15T'),"
                     " '15min', '15T', '1H', '4h', '1D', '5s', 500ms'."
@@ -2675,7 +2766,7 @@ class ExchangeCalendar(ABC):
             except ValueError:
                 insert = " bool," if name == "align_pm" else ""
                 msg = (
-                    f"`{name}` receieved as '{value}' although takes type{insert}"
+                    f"`{name}` received as '{value}' although takes type{insert}"
                     f" 'pd.Timedelta' or a 'str' that is valid as a single input"
                     " to 'pd.Timedelta'. Examples of valid input: pd.Timestamp('5T'),"
                     " '5min', '5T', pd.Timedelta('-5T'), '-5min', '-5T'."
@@ -2820,6 +2911,58 @@ class ExchangeCalendar(ABC):
         )
 
 
+def _combine_weekmasks(
+    weekmask: str,
+    special_weekmasks: list[tuple[pd.Timestamp | None, pd.Timestamp, str]],
+    start: pd.Timestamp,
+    end: pd.Timestamp,
+) -> tuple[str, np.ndarray]:
+    """Express a weekmask and special weekmasks as one weekmask and holidays.
+
+    Parameters
+    ----------
+    weekmask
+        Weekmask that applies outside of the periods of `special_weekmasks`.
+    special_weekmasks
+        Special weekmasks, as `ExchangeCalendar.special_weekmasks`.
+    start
+        First date of the range over which to evaluate the holidays.
+    end
+        Last date of the range over which to evaluate the holidays.
+
+    Returns
+    -------
+    tuple[str, np.ndarray]
+        [0] Combined weekmask. The combined weekmask includes every day of the week
+        that `weekmask` or any weekmask of `special_weekmasks` includes.
+
+        [1] Holidays, as an array of dtype "datetime64[D]". The holidays are every
+        date from `start` through `end` whose day of the week the combined weekmask
+        includes although the weekmask that applies on the date excludes it.
+    """
+    dates = np.arange(
+        np.datetime64(start.date()),
+        np.datetime64(end.date()) + np.timedelta64(1, "D"),
+    )
+    daysofweek = pd.DatetimeIndex(dates).day_of_week.to_numpy()
+    mask = np.busdaycalendar(weekmask=weekmask).weekmask
+    open_on_date = mask[daysofweek]  # array of booleans, one per date
+    for period_start, period_end, period_weekmask in special_weekmasks:
+        period_mask = np.busdaycalendar(weekmask=period_weekmask).weekmask
+        mask |= period_mask
+        i = (
+            0
+            if period_start is None
+            else dates.searchsorted(np.datetime64(period_start.date()))
+        )
+        j = dates.searchsorted(np.datetime64(period_end.date()), side="right")
+        # replace latest weekmask (i.e. as represented by `weekmask`) with the
+        # special period's own - recall that special periods do not overlap.
+        open_on_date[i:j] = period_mask[daysofweek[i:j]]
+    holidays = dates[mask[daysofweek] & ~open_on_date]
+    return "".join("1" if included else "0" for included in mask), holidays
+
+
 def _check_breaks_match(break_starts_nanos: np.ndarray, break_ends_nanos: np.ndarray):
     """Checks that break_starts_nanos and break_ends_nanos match."""
     nats_match = np.equal(break_starts_nanos == NP_NAT, break_ends_nanos == NP_NAT)
@@ -2851,8 +2994,8 @@ def scheduled_special_times(
             HolidayCalendar : calendar with rules describing the dates on
             which special times apply
 
-            int : integer describing a weekday with a regular special
-            time (0 - Monday, ..., 6 - Sunday).
+            int : integer describing a day of the week with a regular
+            special time (0 - Monday, ..., 6 - Sunday).
 
     start
         Date from which to evaluate mapping (inclusive of `start`).
