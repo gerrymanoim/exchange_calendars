@@ -30,6 +30,7 @@ class TestXLITExchangeCalendar(ExchangeCalendarTestBase):
             "2024-07-06",  # Statehood Day
             "2024-08-15",  # Assumption Day
             "2024-11-01",  # All Saints' Day
+            "2023-11-02",  # All Souls' Day
             "2024-12-24",  # Christmas Eve
             "2024-12-26",  # Boxing Day
             "2024-12-31",  # New Year's Eve
@@ -44,3 +45,15 @@ class TestXLITExchangeCalendar(ExchangeCalendarTestBase):
             "2024-05-02",  # Not a holiday
             "2024-06-25",  # Not a holiday
         ]
+
+    def test_all_souls_day_from_2020(self, calendar_cls):
+        """Verify All Souls' Day becomes a holiday in 2020.
+
+        November 2 is a session on weekdays before 2020. From 2020 onwards,
+        November 2 is not a session.
+        """
+        cal = calendar_cls(start="2016-01-01", end="2021-12-31")
+        for date in ("2016-11-02", "2017-11-02", "2018-11-02"):
+            assert cal.is_session(date)
+        for date in ("2020-11-02", "2021-11-02"):
+            assert not cal.is_session(date)

@@ -29,7 +29,9 @@ RestorationOfTheState = Holiday("Restoration of the State", month=2, day=16)
 RestorationOfIndependence = Holiday("Restoration of Independence", month=3, day=11)
 StJohnsDay = Holiday("St. John's Day", month=6, day=24)
 StatehoodDay = Holiday("Statehood Day", month=7, day=6)
-AllSoulsDay = Holiday("All Souls' Day", month=11, day=2)
+# All Souls' Day became a public holiday in Lithuania from 2020 (Law No. XIII-2415).
+# https://www.lrt.lt/en/news-in-english/19/1089741/lithuania-makes-all-souls-day-a-public-holiday
+AllSoulsDay = Holiday("All Souls' Day", month=11, day=2, start_date="2020-01-01")
 
 
 class XLITExchangeCalendar(ExchangeCalendar):
@@ -52,7 +54,7 @@ class XLITExchangeCalendar(ExchangeCalendar):
       - Statehood Day (Jul 6)
       - Assumption Day (Aug 15)
       - All Saints' Day (Nov 1)
-      - All Souls' Day (Nov 2)
+      - All Souls' Day (Nov 2, from 2020)
       - Christmas Eve (Dec 24)
       - Boxing Day (Dec 26)
       - New Year's Eve (Dec 31)
