@@ -385,21 +385,30 @@ def test_parse_trading_minute(
     ts = m.parse_trading_minute(calendar, trading_minute, param_name)
     assert ts == pd.Timestamp(trading_minute, tz=UTC)
 
-    with pytest.raises(
-        errors.NotTradingMinuteError, match="not a trading minute of calendar"
-    ):
+    error_msg = re.escape(
+        f"Parameter `{param_name}` takes a trading minute although"
+        f" received input that parsed to '{pd.Timestamp(minute, tz=UTC)}' which"
+        f" is not a trading minute of calendar '{calendar.name}'."
+    )
+    with pytest.raises(errors.NotTradingMinuteError, match=f"^{error_msg}$"):
         m.parse_trading_minute(calendar, minute, param_name)
 
-    with pytest.raises(
-        errors.NotTradingMinuteError,
-        match="is earlier than the first trading minute of calendar",
-    ):
+    error_msg = re.escape(
+        f"Parameter `{param_name}` takes a trading minute although"
+        f" received input that parsed to '{minute_too_early}' which"
+        f" is earlier than the first trading minute of calendar"
+        f" '{calendar.name}' ('{calendar.first_minute}')."
+    )
+    with pytest.raises(errors.NotTradingMinuteError, match=f"^{error_msg}$"):
         m.parse_trading_minute(calendar, minute_too_early, param_name)
 
-    with pytest.raises(
-        errors.NotTradingMinuteError,
-        match="is later than the last trading minute of calendar",
-    ):
+    error_msg = re.escape(
+        f"Parameter `{param_name}` takes a trading minute although"
+        f" received input that parsed to '{minute_too_late}' which"
+        f" is later than the last trading minute of calendar"
+        f" '{calendar.name}' ('{calendar.last_minute}')."
+    )
+    with pytest.raises(errors.NotTradingMinuteError, match=f"^{error_msg}$"):
         m.parse_trading_minute(calendar, minute_too_late, param_name)
 
 
