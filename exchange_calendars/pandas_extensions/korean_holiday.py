@@ -210,7 +210,7 @@ class KoreanLunarHoliday(KoreanHoliday):
         # Restrict date range to fall into supported range of
         # korean_lunar_calendar library
         if solar_end_date > self._max_solar_end_date:
-            if not strict and solar_start_date < self._max_solar_end_date:
+            if not strict and solar_start_date <= self._max_solar_end_date:
                 solar_end_date = self._max_solar_end_date
             else:
                 raise ValueError(
@@ -236,4 +236,4 @@ class KoreanLunarHoliday(KoreanHoliday):
         dates = dates.map(korean_lunar_to_solar_datetime)
         dates = pd.DatetimeIndex(dates)
 
-        return dates[(dates >= start_date) & (dates < end_date)]
+        return dates[(dates >= start_date) & (dates <= end_date)]
