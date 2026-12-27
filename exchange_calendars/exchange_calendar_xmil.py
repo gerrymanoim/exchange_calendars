@@ -26,7 +26,7 @@ from .common_holidays import (
     new_years_day,
     new_years_eve,
 )
-from .exchange_calendar import HolidayCalendar, ExchangeCalendar
+from .exchange_calendar import WEEKDAYS, ExchangeCalendar, HolidayCalendar
 
 NewYearsDay = new_years_day()
 
@@ -34,11 +34,28 @@ LabourDay = european_labour_day()
 
 Ferragosto = Holiday("Ferragosto", month=8, day=15)
 
-ChristmasEve = christmas_eve()
+# Christmas Eve and New Year's Eve were full holidays through 2026. From 2027,
+# both days are half trading days if they fall on weekdays. On half trading
+# days, continuous trading ends at 13:55, the closing auction ends at 14:00,
+# and trading-at-last ends at 14:05 CET. Trading After Hours is closed.
+# Sources:
+#   - https://www.borsaitaliana.it/borsaitaliana/calendario-e-orari-di-negoziazione/calendario-borsa-orari-di-negoziazione.en.htm
+#   - https://www.borsaitaliana.it/borsaitaliana/calendario-e-orari-di-negoziazione/tradingcalendar2027.en.pdf
+#   - https://www.borsaitaliana.it/borsaitaliana/regolamenti/avvisi/64942-2026-istr.pdf
+#   - https://live.euronext.com/en/resources/trading-hours-holidays
+ChristmasEveBefore2027 = christmas_eve(end_date="2027")
+ChristmasEveInOrAfter2027 = christmas_eve(
+    start_date="2027",
+    days_of_week=WEEKDAYS,
+)
 Christmas = christmas()
 BoxingDay = boxing_day()
 
-NewYearsEve = new_years_eve()
+NewYearsEveBefore2027 = new_years_eve(end_date="2027")
+NewYearsEveInOrAfter2027 = new_years_eve(
+    start_date="2027",
+    days_of_week=WEEKDAYS,
+)
 
 
 class XMILExchangeCalendar(ExchangeCalendar):
@@ -54,14 +71,22 @@ class XMILExchangeCalendar(ExchangeCalendar):
       - Easter Monday
       - Labour Day
       - Ferragosto
-      - Christmas Eve
       - Christmas Day
       - Boxing Day
-      - New Year's Eve
+
+    Holidays No Longer Observed:
+      - Christmas Eve (until 2026, inclusive)
+      - New Year's Eve (until 2026, inclusive)
 
     Early Closes:
-      - None
+      - Christmas Eve (from 2027)
+      - New Year's Eve (from 2027)
     """
+
+    # This time matches the other Euronext cash calendars (XPAR, XAMS, XBRU, XLIS)
+    # and is the end of trading-at-last on half trading days per Italian Exchange
+    # Notice n. 64942 (18 December 2026), Art. IA.4.3.1.
+    regular_early_close = time(14, 5)
 
     name = "XMIL"
 
@@ -81,9 +106,18 @@ class XMILExchangeCalendar(ExchangeCalendar):
                 EasterMonday,
                 LabourDay,
                 Ferragosto,
-                ChristmasEve,
+                ChristmasEveBefore2027,
                 Christmas,
                 BoxingDay,
-                NewYearsEve,
+                NewYearsEveBefore2027,
             ]
         )
+
+    @property
+    def special_closes(self):
+        return [
+            (
+                self.regular_early_close,
+                HolidayCalendar([ChristmasEveInOrAfter2027, NewYearsEveInOrAfter2027]),
+            ),
+        ]

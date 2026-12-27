@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from exchange_calendars.exchange_calendar_xmil import XMILExchangeCalendar
@@ -28,6 +29,10 @@ class TestXMILCalendar(ExchangeCalendarTestBase):
             "2018-12-25",  # Christmas Day
             "2018-12-26",  # Boxing Day
             "2018-12-31",  # New Year's Eve
+            # 2026: final observance of Christmas Eve and New Year's Eve as
+            # regular holidays.
+            "2026-12-24",
+            "2026-12-31",
         ]
 
     @pytest.fixture
@@ -52,4 +57,34 @@ class TestXMILCalendar(ExchangeCalendarTestBase):
             # still be open on both the prior Thursday and the next Monday.
             "2010-12-23",
             "2010-12-27",
+            # From 2027, Christmas Eve and New Year's Eve are half trading days
+            # rather than full holidays.
+            "2027-12-24",
+            "2027-12-31",
         ]
+
+    @pytest.fixture
+    def early_closes_sample(self):
+        # From 2027, weekday Christmas Eve and New Year's Eve close early.
+        yield ["2027-12-24", "2027-12-31"]
+
+    @pytest.fixture
+    def early_closes_sample_time(self):
+        # Early close is 2:05 PM CET.
+        yield pd.Timedelta(hours=14, minutes=5)
+
+    @pytest.fixture
+    def non_early_closes_sample(self):
+        yield ["2027-12-23", "2027-12-30"]
+
+    @pytest.fixture
+    def non_early_closes_sample_time(self):
+        yield pd.Timedelta(hours=17, minutes=30)
+
+    def test_weekend_year_end_eves_from_2027(self, calendar_cls):
+        # In 2028, Christmas Eve and New Year's Eve fall on Sundays. The
+        # preceding Fridays should be regular full sessions, not early closes.
+        cal = calendar_cls(start="2028-12-01", end="2028-12-31")
+        assert cal.early_closes.empty
+        assert cal.is_session("2028-12-22")
+        assert cal.is_session("2028-12-29")
