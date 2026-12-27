@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from exchange_calendars import ExchangeCalendar
+from exchange_calendars.always_open import AlwaysOpenCalendar
 from exchange_calendars.calendar_utils import ExchangeCalendarDispatcher
 from exchange_calendars.exchange_calendar_iepa import IEPAExchangeCalendar
 from exchange_calendars.errors import (
@@ -165,3 +166,48 @@ class CalendarDispatcherTestCase(TestCase):
         self.assertIs(cal3, cal4)
         cal5 = self.dispatcher.get_calendar("IEPA", start=start, end=end, side="left")
         self.assertIsNot(cal4, cal5)
+
+    def test_deregister_calendar_evicts_cache(self):
+        start = pd.Timestamp("2020-01-02")
+        end = pd.Timestamp("2020-01-31")
+        cal = self.dispatcher.get_calendar("IEPA", start=start, end=end)
+
+        # Deregistering an alias leaves the canonical factory cache entry intact.
+        self.dispatcher.deregister_calendar("IEPA_ALIAS")
+        self.assertIs(self.dispatcher.get_calendar("IEPA", start=start, end=end), cal)
+
+        # Deregistering the canonical factory evicts its cached output.
+        self.dispatcher.deregister_calendar("IEPA")
+        self.dispatcher.register_calendar_type("IEPA", IEPAExchangeCalendar)
+        cal2 = self.dispatcher.get_calendar("IEPA", start=start, end=end)
+        self.assertIsNot(cal, cal2)
+
+        self.dispatcher.deregister_calendar("IEPA")
+        self.dispatcher.register_calendar_type("IEPA", AlwaysOpenCalendar)
+        cal3 = self.dispatcher.get_calendar("IEPA", start=start, end=end)
+        self.assertIsInstance(cal3, AlwaysOpenCalendar)
+        self.assertIsNot(cal2, cal3)
+
+    def test_register_calendar_type_force_evicts_cache(self):
+        start = pd.Timestamp("2020-01-02")
+        end = pd.Timestamp("2020-01-31")
+        cal = self.dispatcher.get_calendar("IEPA", start=start, end=end)
+
+        self.dispatcher.register_calendar_type("IEPA", AlwaysOpenCalendar, force=True)
+        cal2 = self.dispatcher.get_calendar("IEPA", start=start, end=end)
+        self.assertIsInstance(cal2, AlwaysOpenCalendar)
+        self.assertIsNot(cal, cal2)
+        self.assertIs(
+            self.dispatcher.get_calendar("IEPA_ALIAS", start=start, end=end), cal2
+        )
+
+    def test_clear_calendars_evicts_cache(self):
+        start = pd.Timestamp("2020-01-02")
+        end = pd.Timestamp("2020-01-31")
+        cal = self.dispatcher.get_calendar("IEPA", start=start, end=end)
+
+        self.dispatcher.clear_calendars()
+        self.dispatcher.register_calendar_type("IEPA", AlwaysOpenCalendar)
+        cal2 = self.dispatcher.get_calendar("IEPA", start=start, end=end)
+        self.assertIsInstance(cal2, AlwaysOpenCalendar)
+        self.assertIsNot(cal, cal2)

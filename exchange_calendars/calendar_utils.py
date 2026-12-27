@@ -557,6 +557,7 @@ class ExchangeCalendarDispatcher:
         self._calendars.pop(name, None)
         self._calendar_factories.pop(name, None)
         self._aliases.pop(name, None)
+        self._factory_output_cache.pop(name, None)
 
     def clear_calendars(self):
         """
@@ -565,6 +566,7 @@ class ExchangeCalendarDispatcher:
         self._calendars.clear()
         self._calendar_factories.clear()
         self._aliases.clear()
+        self._factory_output_cache.clear()
 
 
 # We maintain a global calendar dispatcher so that users can just do
