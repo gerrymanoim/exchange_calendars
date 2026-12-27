@@ -104,7 +104,8 @@ def longest_run(ser: pd.Series) -> pd.Index:
     ------
     pd.Index
         Slice of `ser` index that corresponds with the longest run of
-            consecutive True values.
+            consecutive True values. An empty slice of `ser.index` is
+            returned if `ser` is empty or contains no True values.
 
     Examples
     --------
@@ -119,6 +120,8 @@ def longest_run(ser: pd.Series) -> pd.Index:
     Index([30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40], dtype='int64')
     >>> pd.testing.assert_index_equal(longest_run(bv), ser.index[30:41])
     """
+    if not ser.any():
+        return ser.index[:0]
     # group Trues by only adding to sum when value False.
     trues_grouped = (~ser).cumsum()[ser]  # and only take True Values
     group_sizes = trues_grouped.value_counts()  # count each run
