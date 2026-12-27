@@ -4,6 +4,8 @@ import pandas as pd
 import pytest
 
 from exchange_calendars.exchange_calendar_xkrx import XKRXExchangeCalendar
+from exchange_calendars.pandas_extensions.korean_holiday import KoreanLunarHoliday
+from exchange_calendars.xkrx_holidays import BuddhasBirthday, Chuseok, Seollal
 from .test_exchange_calendar import ExchangeCalendarTestBase
 from .test_utils import T
 
@@ -142,3 +144,54 @@ class TestXKRXCalendar(ExchangeCalendarTestBase):
     def test_feb_29_2022_in_lunar_calendar(self, default_calendar):
         # This test asserts that the following does not throw an exception.
         default_calendar.regular_holidays.holidays(date(2022, 3, 31), date(2022, 3, 31))
+
+    @pytest.mark.parametrize(
+        ("holiday", "expected"),
+        [
+            (Seollal, pd.Timestamp("2024-02-10")),
+            (BuddhasBirthday, pd.Timestamp("2024-05-15")),
+            (Chuseok, pd.Timestamp("2024-09-17")),
+        ],
+    )
+    def test_lunar_holiday_on_end_date_is_included(
+        self, default_calendar, holiday, expected
+    ):
+        year_start = pd.Timestamp("2024-01-01")
+
+        # Multi-day query ending on the holiday.
+        assert expected in holiday.dates(year_start, expected)
+        assert expected in default_calendar.regular_holidays.holidays(
+            year_start, expected
+        )
+
+        # Single-day query on the holiday itself.
+        assert list(holiday.dates(expected, expected)) == [expected]
+        assert expected in default_calendar.regular_holidays.holidays(
+            expected, expected
+        )
+
+    def test_lunar_holiday_max_solar_end_date_boundary(self):
+        # Solar 2050-12-31 corresponds to lunar 2050-11-18, the max supported date.
+        max_solar = KoreanLunarHoliday._max_solar_end_date  # noqa: SLF001
+        after_max = max_solar + pd.Timedelta(days=1)
+        holiday_on_max = KoreanLunarHoliday("Lunar Max Day", month=11, day=18)
+
+        # Clamping when start_date equals _max_solar_end_date preserves max_solar.
+        dates = holiday_on_max._reference_dates(max_solar, after_max)  # noqa: SLF001
+        assert list(dates) == [max_solar]
+
+        # Single-day query on _max_solar_end_date includes max_solar.
+        dates = holiday_on_max._reference_dates(max_solar, max_solar)  # noqa: SLF001
+        assert list(dates) == [max_solar]
+
+        # Ranges starting after _max_solar_end_date still raise ValueError.
+        with pytest.raises(ValueError, match="Cannot support date range after"):
+            holiday_on_max._reference_dates(  # noqa: SLF001
+                after_max, after_max + pd.Timedelta(days=1)
+            )
+
+        # Strict mode still raises ValueError when end_date exceeds _max_solar_end_date.
+        with pytest.raises(ValueError, match="Cannot support date range after"):
+            holiday_on_max._reference_dates(  # noqa: SLF001
+                max_solar, after_max, strict=True
+            )
