@@ -370,6 +370,9 @@ class ExchangeCalendar(ABC):
         self._break_ends = _remove_breaks_for_special_dates(
             _all_days, self._break_ends, _special_closes
         )
+        self._break_starts, self._break_ends = _remove_breaks_for_late_opens(
+            self._opens, self._break_starts, self._break_ends
+        )
 
         break_starts = (
             self._break_starts
@@ -3109,3 +3112,26 @@ def _remove_breaks_for_special_dates(
     srs = standard_break_times.to_series()
     srs.iloc[indexer] = np.nan
     return pd.DatetimeIndex(srs)
+
+
+def _remove_breaks_for_late_opens(
+    opens: pd.DatetimeIndex,
+    break_starts: pd.DatetimeIndex | None,
+    break_ends: pd.DatetimeIndex | None,
+) -> tuple[pd.DatetimeIndex | None, pd.DatetimeIndex | None]:
+    """Remove breaks for sessions that open at or after their break start.
+
+    Replaces `break_starts` and `break_ends` values with NaT for any
+    session whose open time is at or after its break start time.
+    """
+    if break_starts is None:
+        return break_starts, break_ends
+
+    mask = opens >= break_starts
+    if not mask.any():
+        return break_starts, break_ends
+
+    break_starts = break_starts.where(~mask)
+    if break_ends is not None:
+        break_ends = break_ends.where(~mask)
+    return break_starts, break_ends

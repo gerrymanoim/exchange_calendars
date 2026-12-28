@@ -171,6 +171,122 @@ def test_days_at_time(day, day_offset, time_offset, tz, expected):
     assert result == expected
 
 
+class TestSpecialOpensRemoveBreaks:
+    @staticmethod
+    def _make_calendar_cls(
+        *,
+        special_opens: list[tuple[time, int]] | None = None,
+        special_opens_adhoc: list[tuple[time, pd.DatetimeIndex]] | None = None,
+        break_start_times: tuple[tuple[pd.Timestamp | None, time | None], ...]
+        | None = ((None, time(12, 0)),),
+        break_end_times: tuple[tuple[pd.Timestamp | None, time | None], ...] | None = (
+            (None, time(13, 0)),
+        ),
+    ) -> type[ExchangeCalendar]:
+        _special_opens = special_opens or []
+        _special_opens_adhoc = special_opens_adhoc or []
+        _break_start_times = break_start_times
+        _break_end_times = break_end_times
+
+        class _LateOpenCalendar(ExchangeCalendar):
+            name = "TEST_LATE_OPEN_BREAKS"
+            tz = ZoneInfo("UTC")
+            open_times = ((None, time(9, 0)),)
+            break_start_times = _break_start_times
+            break_end_times = _break_end_times
+            close_times = ((None, time(16, 0)),)
+
+            @property
+            def special_opens(self):
+                return _special_opens
+
+            @property
+            def special_opens_adhoc(self):
+                return _special_opens_adhoc
+
+        return _LateOpenCalendar
+
+    @pytest.mark.parametrize("side", ["left", "right", "both", "neither"])
+    def test_adhoc_special_opens_clear_breaks_at_or_after_break_start(self, side):
+        cal_cls = self._make_calendar_cls(
+            special_opens_adhoc=[
+                (time(10, 0), pd.DatetimeIndex(["2024-01-02"])),
+                (time(12, 0), pd.DatetimeIndex(["2024-01-03"])),
+                (time(12, 30), pd.DatetimeIndex(["2024-01-04"])),
+                (time(13, 0), pd.DatetimeIndex(["2024-01-05"])),
+                (time(13, 30), pd.DatetimeIndex(["2024-01-08"])),
+            ]
+        )
+        cal = cal_cls(start="2024-01-02", end="2024-01-09", side=side)
+
+        # Sessions opening before break_start keep their intraday break.
+        for session in ["2024-01-02", "2024-01-09"]:
+            assert cal.session_has_break(session)
+            assert cal.session_break_start(session) == pd.Timestamp(
+                f"{session} 12:00", tz=UTC
+            )
+            assert cal.session_break_end(session) == pd.Timestamp(
+                f"{session} 13:00", tz=UTC
+            )
+
+        # Sessions opening at or after break_start have breaks cleared.
+        cleared_cases = [
+            ("2024-01-03", "12:00", 240),
+            ("2024-01-04", "12:30", 210),
+            ("2024-01-05", "13:00", 180),
+            ("2024-01-08", "13:30", 150),
+        ]
+        side_offset = {"left": 0, "right": 0, "both": 1, "neither": -1}[side]
+        first_min_delta = pd.Timedelta(minutes=0 if side in ("left", "both") else 1)
+
+        for session, open_str, base_minutes in cleared_cases:
+            assert not cal.session_has_break(session)
+            assert pd.isna(cal.session_break_start(session))
+            assert pd.isna(cal.session_break_end(session))
+
+            mins = cal.session_minutes(session)
+            expected_first = pd.Timestamp(f"{session} {open_str}", tz=UTC) + (
+                first_min_delta
+            )
+            assert len(mins) == base_minutes + side_offset
+            assert mins[0] == expected_first
+            assert cal.first_minutes[pd.Timestamp(session)] == expected_first
+            assert cal.is_open_on_minute(expected_first)
+
+    def test_regular_special_opens_and_partial_break_history(self):
+        # Every Wednesday (weekday 2) opens at 12:00; breaks end on 2024-01-08.
+        cal_cls = self._make_calendar_cls(
+            special_opens=[(time(12, 0), 2)],
+            break_start_times=(
+                (None, time(12, 0)),
+                (pd.Timestamp("2024-01-08"), None),
+            ),
+            break_end_times=(
+                (None, time(13, 0)),
+                (pd.Timestamp("2024-01-08"), None),
+            ),
+        )
+        cal = cal_cls(start="2024-01-02", end="2024-01-10")
+
+        assert cal.session_has_break("2024-01-02")
+        assert not cal.session_has_break("2024-01-03")  # Wednesday late open
+        assert cal.session_has_break("2024-01-04")
+        assert not cal.session_has_break("2024-01-08")  # breaks discontinued
+        assert not cal.session_has_break("2024-01-10")  # Wednesday + no breaks
+
+    def test_special_opens_without_breaks(self):
+        cal_cls = self._make_calendar_cls(
+            special_opens_adhoc=[(time(13, 0), pd.DatetimeIndex(["2024-01-03"]))],
+            break_start_times=None,
+            break_end_times=None,
+        )
+        cal = cal_cls(start="2024-01-02", end="2024-01-05")
+        assert not cal.session_has_break("2024-01-03")
+        assert cal.session_open("2024-01-03") == pd.Timestamp(
+            "2024-01-03 13:00", tz=UTC
+        )
+
+
 def get_csv(name: str) -> pd.DataFrame:
     """Get csv file as DataFrame for given calendar `name`."""
     filename = name.replace("/", "-").lower() + ".csv"
