@@ -519,21 +519,33 @@ class _TradingIndex:
     def closed_left(self) -> bool:
         return self.closed in ["left", "both"]
 
+    def _valid_sessions_mask(
+        self, start_nanos: np.ndarray, end_nanos: np.ndarray
+    ) -> np.ndarray:
+        """Return a boolean mask of (sub)sessions with non-empty bounds."""
+        if self.closed == "both":
+            return start_nanos <= end_nanos
+        return start_nanos < end_nanos
+
     def verify_non_overlapping(self):
         """Raise IndicesOverlapError if indices will overlap."""
         if not self.closed_right:
+            return
+        if self.force_close and (not self.has_break or self.force_break_close):
             return
 
         def _check(
             start_nanos: np.ndarray, end_nanos: np.ndarray, next_start_nanos: np.ndarray
         ):
-            """Raise IndicesOverlap Error if indices would overlap.
+            """Raise IndicesOverlapError if indices would overlap.
 
             `next_start_nanos` describe start of (sub)session that follows and could
             overlap with (sub)session described by `start_nanos` and `end_nanos`.
 
             All inputs should be of same length.
             """
+            if start_nanos.size == 0:
+                return
             num_intervals = np.ceil((end_nanos - start_nanos) / self.interval_nanos)
             right = start_nanos + num_intervals * self.interval_nanos
             if self.closed == "right" and (right > next_start_nanos).any():
@@ -541,23 +553,40 @@ class _TradingIndex:
             if self.closed == "both" and (right >= next_start_nanos).any():
                 raise errors.IndicesOverlapError
 
-        if self.has_break and not self.force_break_close:
-            _check(
-                self.opens[self.mask],
-                self.break_starts[self.mask],
-                self.break_ends[self.mask],
-            )
+        if self.has_break:
+            n = self.opens.size
+            starts = np.empty(2 * n, dtype=np.int64)
+            ends = np.empty(2 * n, dtype=np.int64)
+            forced = np.empty(2 * n, dtype=bool)
+            present = np.ones(2 * n, dtype=bool)
 
-        if not self.force_close:
-            opens, closes, next_opens = (
-                self.opens[:-1],
-                self.closes[:-1],
-                self.opens[1:],
+            starts[0::2] = self.opens
+            ends[0::2] = np.where(self.mask, self.break_starts, self.closes)
+            forced[0::2] = np.where(self.mask, self.force_break_close, self.force_close)
+
+            starts[1::2] = self.break_ends
+            ends[1::2] = self.closes
+            forced[1::2] = self.force_close
+            present[1::2] = self.mask
+
+            valid = present & self._valid_sessions_mask(starts, ends)
+            starts = starts[valid]
+            ends = ends[valid]
+            forced = forced[valid]
+            if starts.size <= 1:
+                return
+            check_mask = ~forced[:-1]
+            _check(
+                starts[:-1][check_mask],
+                ends[:-1][check_mask],
+                starts[1:][check_mask],
             )
-            _check(opens, closes, next_opens)
-            if self.has_break:
-                mask = self.mask[:-1]
-                _check(self.break_ends[:-1][mask], closes[mask], next_opens[mask])
+        else:
+            valid = self._valid_sessions_mask(self.opens, self.closes)
+            opens = self.opens[valid]
+            closes = self.closes[valid]
+            if opens.size > 1:
+                _check(opens[:-1], closes[:-1], opens[1:])
 
     def _create_index_for_sessions(
         self,
@@ -568,6 +597,13 @@ class _TradingIndex:
         """Create nano array of indices for sessions of given bounds."""
         if start_nanos.size == 0:
             return start_nanos
+
+        valid = self._valid_sessions_mask(start_nanos, end_nanos)
+        if not valid.all():
+            start_nanos = start_nanos[valid]
+            end_nanos = end_nanos[valid]
+            if start_nanos.size == 0:
+                return start_nanos
 
         # evaluate number of indices for each session
         num_intervals = (end_nanos - start_nanos) / self.interval_nanos
