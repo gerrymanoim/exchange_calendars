@@ -59,13 +59,13 @@ class Holiday(PandasHoliday):
         self.tz = tz
         if self.start_date is not None:
             if self.tz is None and self.start_date.tz is not None:
-                self.tz = start_date.tz
+                self.tz = self.start_date.tz
             if self.start_date.tz is None and self.tz is not None:
                 self.start_date = self.start_date.tz_localize(self.tz)
             assert self.tz == self.start_date.tz
         if self.end_date is not None:
             if self.tz is None and self.end_date.tz is not None:
-                self.tz = end_date.tz
+                self.tz = self.end_date.tz
             if self.end_date.tz is None and self.tz is not None:
                 self.end_date = self.end_date.tz_localize(self.tz)
             assert self.tz == self.end_date.tz
