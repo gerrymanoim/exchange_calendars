@@ -359,6 +359,33 @@ def test_parse_date_errors(calendar, param_name, date_too_early, date_too_late):
     assert m.parse_date(date_too_late, param_name, raise_oob=False) == date_too_late
 
 
+@pytest.mark.parametrize(
+    ("dt", "expected_tz"),
+    [
+        ("2022-01-03T00:00:00Z", "UTC"),
+        (pd.Timestamp("2022-01-03", tz="UTC"), "UTC"),
+        (datetime.datetime(2022, 1, 3, tzinfo=datetime.timezone.utc), "UTC"),
+        (
+            pd.Timestamp(
+                "2022-01-03", tz=datetime.timezone(datetime.timedelta(hours=2))
+            ),
+            "UTC+02:00",
+        ),
+        (
+            pd.Timestamp("2022-01-03", tz=ZoneInfo("America/Chicago")),
+            "America/Chicago",
+        ),
+    ],
+)
+def test_parse_date_tz_aware_error(dt, expected_tz, param_name):
+    error_msg = (
+        f"Parameter `{param_name}` received with timezone defined as '{expected_tz}'"
+        " although a Date must be timezone naive."
+    )
+    with pytest.raises(ValueError, match=re.escape(error_msg)):
+        m.parse_date(dt, param_name, raise_oob=False)
+
+
 def test_parse_session(
     calendar, session, date, date_too_early, date_too_late, param_name
 ):
