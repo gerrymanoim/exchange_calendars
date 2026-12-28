@@ -148,7 +148,24 @@ def to_utc(ts: pd.Timestamp) -> pd.Timestamp:
         return ts.tz_localize(UTC)
 
 
-def parse_timestamp(  # noqa: C901, PLR0912
+def _to_timestamp(timestamp: Date | Minute, param_name: str) -> pd.Timestamp:
+    """Convert input to a `pd.Timestamp`."""
+    if isinstance(timestamp, pd.Timestamp):
+        return timestamp
+    try:
+        return pd.Timestamp(timestamp)
+    except Exception as e:
+        msg = (
+            f"Parameter `{param_name}` received as '{timestamp}' although"
+            f" a Date or Minute must be passed as a pd.Timestamp or a"
+            f" valid single-argument input to pd.Timestamp."
+        )
+        if isinstance(e, TypeError):
+            raise TypeError(msg) from e
+        raise ValueError(msg) from e
+
+
+def parse_timestamp(
     timestamp: Date | Minute,
     param_name: str = "minute",
     calendar: ExchangeCalendar | None = None,
@@ -205,20 +222,7 @@ def parse_timestamp(  # noqa: C901, PLR0912
         although timestamp is either before `calendar`'s first trading
         minute or after `calendar`'s last trading minute.
     """
-    if isinstance(timestamp, pd.Timestamp):
-        ts = timestamp
-    else:
-        try:
-            ts = pd.Timestamp(timestamp)
-        except Exception as e:
-            msg = (
-                f"Parameter `{param_name}` received as '{timestamp}' although"
-                f" a Date or Minute must be passed as a pd.Timestamp or a"
-                f" valid single-argument input to pd.Timestamp."
-            )
-            if isinstance(e, TypeError):
-                raise TypeError(msg) from e
-            raise ValueError(msg) from e
+    ts = _to_timestamp(timestamp, param_name)
 
     if utc and ts.tz is not UTC:
         ts = ts.tz_localize(UTC) if ts.tz is None else ts.tz_convert(UTC)
@@ -365,10 +369,7 @@ def parse_date(
         timestamp is before `calendar`'s first session or after
         `calendar`'s last session.
     """
-    # side "left" to get it through 'second' handling. Has undesirable effect of
-    # allowing `date` to be defined with a second (or more accurate) compoment
-    # if it falls within the minute that follows midnight.
-    ts = parse_timestamp(date, param_name, raise_oob=False, side="left", utc=False)
+    ts = _to_timestamp(date, param_name)
 
     if ts.tz is not None:
         raise ValueError(
