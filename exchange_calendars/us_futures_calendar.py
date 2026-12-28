@@ -71,11 +71,12 @@ class QuantopianUSFuturesCalendar(ExchangeCalendar):
         return self.minutes_in_range(start=start, end=end)
 
     def execution_minutes_for_sessions_in_range(self, start, stop):
+        sessions = self.sessions_in_range(start, stop)
+        if sessions.empty:
+            return pd.DatetimeIndex([], tz=UTC)
         minutes = self.execution_minutes_for_session
         return pd.DatetimeIndex(
-            np.concatenate(
-                [minutes(session) for session in self.sessions_in_range(start, stop)]
-            ),
+            np.concatenate([minutes(session) for session in sessions]),
             tz=UTC,
         )
 
