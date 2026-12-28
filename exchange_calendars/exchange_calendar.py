@@ -2532,8 +2532,8 @@ class ExchangeCalendar(ABC):
             If `intervals` is True, the length of each interval. If
             `intervals` is False, the distance between indices. Period
             should be passed as a pd.Timedelta or a str that's acceptable
-            as a single input to pd.Timedelta. `period` cannot be greater
-            than 1 day.
+            as a single input to pd.Timedelta. `period` must be greater
+            than zero and cannot be greater than 1 day.
 
             Examples of valid `period` input:
                 pd.Timedelta(minutes=15), pd.Timedelta(minutes=15, hours=2)
@@ -2732,6 +2732,10 @@ class ExchangeCalendar(ABC):
                 )
                 raise ValueError(msg) from None
 
+        if pd.isna(period) or period <= pd.Timedelta(0):
+            msg = f"`period` must be greater than zero although received as '{period}'."
+            raise ValueError(msg)
+
         if period > pd.Timedelta(1, "D"):
             msg = (
                 "`period` cannot be greater than one day although received as"
@@ -2743,9 +2747,16 @@ class ExchangeCalendar(ABC):
             start, end = self._parse_start_end_dates(start, end, parse)
             return self.sessions_in_range(start, end)
 
-        if intervals and closed in ["both", "neither"]:
+        if intervals and closed in ("both", "neither"):
             raise ValueError(
                 f"If `intervals` is True then `closed` cannot be '{closed}'."
+            )
+        valid_closed: tuple[str, ...] = (
+            ("left", "right") if intervals else ("left", "right", "both", "neither")
+        )
+        if closed not in valid_closed:
+            raise ValueError(
+                f"`closed` must be in {valid_closed} although received as '{closed}'."
             )
 
         def get_align(name: Literal["align", "align_pm"], value: Any) -> pd.Timedelta:
