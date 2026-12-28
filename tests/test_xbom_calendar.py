@@ -17,7 +17,7 @@ class TestXBOMCalendar(ExchangeCalendarTestBase):
 
     @pytest.fixture
     def end_bound(self):
-        yield T("2026-12-31")
+        yield T("2027-12-31")
 
     @pytest.fixture
     def max_session_hours(self):
@@ -41,6 +41,8 @@ class TestXBOMCalendar(ExchangeCalendarTestBase):
             "2017-12-25",
             "2024-01-22",
             "2025-05-01",
+            "2027-01-26",
+            "2027-10-29",
         ]
 
     @pytest.fixture
