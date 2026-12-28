@@ -16,10 +16,12 @@ from __future__ import annotations
 import collections
 import functools
 import operator
+import types
 import warnings
 from abc import ABC, abstractmethod
 from calendar import day_name
-from typing import TYPE_CHECKING, Any, Literal
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -52,7 +54,7 @@ from .utils.pandas_utils import days_at_time
 
 if TYPE_CHECKING:
     import datetime
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable
     from zoneinfo import ZoneInfo
 
     from pandas._libs.tslibs.nattype import NaTType
@@ -107,6 +109,32 @@ def _group_times(
         )
     ]
     return elements[0].append(elements[1:])
+
+
+_R = TypeVar("_R")
+
+
+class _ClassOrInstanceMethod(Generic[_R]):
+    """Bind a method to the class or instance on which it is accessed."""
+
+    def __init__(self, func: Callable[[Any], _R]) -> None:
+        self._func = func
+        self.__doc__ = func.__doc__
+        self.__wrapped__ = func
+
+    def __get__(
+        self,
+        instance: Any,
+        owner: type | None = None,
+    ) -> Callable[[], _R]:
+        target = owner if instance is None else instance
+        return types.MethodType(self._func, target)
+
+
+def _open_close_times_equal(open_times: Any, close_times: Any) -> bool:
+    if isinstance(open_times, Sequence) and isinstance(close_times, Sequence):
+        return tuple(close_times) == tuple(open_times)
+    return bool(close_times == open_times)
 
 
 class deprecate:  # noqa: N801
@@ -296,10 +324,7 @@ class ExchangeCalendar(ABC):
         end: Date | None = None,
         side: Literal["left", "right", "both", "neither"] = "left",
     ):
-        if side not in self.valid_sides():
-            raise ValueError(
-                f"`side` must be in {self.valid_sides()} although received as {side}."
-            )
+        self._validate_side(side)
         self._side = side
 
         if start is None:
@@ -418,6 +443,8 @@ class ExchangeCalendar(ABC):
         )
 
         _check_breaks_match(self.break_starts_nanos, self.break_ends_nanos)
+        if side not in ("left", "right"):
+            self._validate_side(side)
 
         # NOTE If / when min pandas bumps to 2.0 can reduce all the following to just
         # the content of the if clause. (`as_unit`` introduced in pandas 2.0).
@@ -850,10 +877,33 @@ class ExchangeCalendar(ABC):
             holidays += list(weekmask_holidays)
         return CustomBusinessDay(holidays=holidays, weekmask=weekmask)
 
-    @classmethod
-    def valid_sides(cls) -> list[str]:
-        """List of valid `side` options."""
-        if cls.close_times == cls.open_times:
+    def _validate_side(self, side: str) -> None:
+        valid_sides = self.valid_sides()
+        if side not in valid_sides:
+            raise ValueError(
+                f"`side` must be in {valid_sides} although received as {side}."
+            )
+
+    @_ClassOrInstanceMethod
+    def valid_sides(
+        cls_or_self: type[ExchangeCalendar] | ExchangeCalendar,  # noqa: N805
+    ) -> list[str]:
+        """List of valid `side` options.
+
+        If this method is called on a class that defines `open_times` or
+        `close_times` as a property, those times cannot be evaluated without
+        an instance. If this method is called on an instance, this method
+        evaluates `open_times`, `close_times` and any contiguous sessions of
+        the schedule.
+        """
+        if _open_close_times_equal(cls_or_self.open_times, cls_or_self.close_times):
+            return ["left", "right"]
+        if (
+            isinstance(cls_or_self, ExchangeCalendar)
+            and hasattr(cls_or_self, "closes_nanos")
+            and hasattr(cls_or_self, "opens_nanos")
+            and (cls_or_self.closes_nanos[:-1] == cls_or_self.opens_nanos[1:]).any()
+        ):
             return ["left", "right"]
         return ["both", "left", "right", "neither"]
 

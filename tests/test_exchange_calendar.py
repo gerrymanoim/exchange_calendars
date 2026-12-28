@@ -171,6 +171,127 @@ def test_days_at_time(day, day_offset, time_offset, tz, expected):
     assert result == expected
 
 
+class TestValidSides:
+    class _Property24hCalendar(ExchangeCalendar):
+        name = "PROP24"
+        tz = UTC
+        weekmask = "1111111"
+        close_offset = 1
+
+        @property
+        def open_times(self):
+            return ((None, time(0, 0)),)
+
+        @property
+        def close_times(self):
+            return ((None, time(0, 0)),)
+
+    class _MixedProperty24hCalendar(ExchangeCalendar):
+        name = "MIXED24"
+        tz = UTC
+        weekmask = "1111111"
+        open_times = ((None, time(0, 0)),)
+        close_offset = 1
+
+        @property
+        def close_times(self):
+            return ((None, time(0, 0)),)
+
+    class _PropertyNon24hCalendar(ExchangeCalendar):
+        name = "PROPNON24"
+        tz = UTC
+
+        @property
+        def open_times(self):
+            return ((None, time(9, 0)),)
+
+        @property
+        def close_times(self):
+            return ((None, time(17, 0)),)
+
+    class _TransitionTo24hCalendar(ExchangeCalendar):
+        name = "TRANS24"
+        tz = UTC
+        weekmask = "1111111"
+        open_offset = -1
+        open_times = ((None, time(18, 0)),)
+        close_times = (
+            (None, time(17, 0)),
+            (pd.Timestamp("2024-01-03"), time(18, 0)),
+        )
+
+    class _ListTuple24hCalendar(ExchangeCalendar):
+        name = "LIST24"
+        tz = UTC
+        weekmask = "1111111"
+        open_times = [(None, time(0, 0))]
+        close_times = ((None, time(0, 0)),)
+        close_offset = 1
+
+    @pytest.mark.parametrize(
+        "cal_cls",
+        [_Property24hCalendar, _MixedProperty24hCalendar, _ListTuple24hCalendar],
+    )
+    @pytest.mark.parametrize("invalid_side", ["both", "neither"])
+    def test_property_24h_rejects_invalid_sides(self, cal_cls, invalid_side):
+        error_msg = (
+            f"`side` must be in ['left', 'right'] although received as {invalid_side}."
+        )
+        with pytest.raises(ValueError, match=re.escape(error_msg)):
+            cal_cls(start="2024-01-01", end="2024-01-03", side=invalid_side)
+
+    @pytest.mark.parametrize(
+        "cal_cls",
+        [_Property24hCalendar, _MixedProperty24hCalendar, _ListTuple24hCalendar],
+    )
+    @pytest.mark.parametrize("valid_side", ["left", "right"])
+    def test_property_24h_accepts_valid_sides_without_duplicate_minutes(
+        self, cal_cls, valid_side
+    ):
+        cal = cal_cls(start="2024-01-01", end="2024-01-03", side=valid_side)
+        assert cal.valid_sides() == ["left", "right"]
+        assert not cal.minutes.has_duplicates
+
+    @pytest.mark.parametrize("side", ["both", "left", "right", "neither"])
+    def test_property_non_24h_accepts_all_sides(self, side):
+        cal = self._PropertyNon24hCalendar(
+            start="2024-01-01", end="2024-01-05", side=side
+        )
+        assert cal.valid_sides() == ["both", "left", "right", "neither"]
+        assert not cal.minutes.has_duplicates
+
+    @pytest.mark.parametrize("invalid_side", ["both", "neither"])
+    def test_contiguous_schedule_rejects_invalid_sides(self, invalid_side):
+        error_msg = (
+            f"`side` must be in ['left', 'right'] although received as {invalid_side}."
+        )
+        with pytest.raises(ValueError, match=re.escape(error_msg)):
+            self._TransitionTo24hCalendar(
+                start="2024-01-01", end="2024-01-05", side=invalid_side
+            )
+
+    @pytest.mark.parametrize("valid_side", ["left", "right"])
+    def test_contiguous_schedule_accepts_valid_sides(self, valid_side):
+        cal = self._TransitionTo24hCalendar(
+            start="2024-01-01", end="2024-01-05", side=valid_side
+        )
+        assert cal.valid_sides() == ["left", "right"]
+        assert not cal.minutes.has_duplicates
+
+    @pytest.mark.parametrize("side", ["both", "left", "right", "neither"])
+    def test_non_contiguous_slice_accepts_all_sides(self, side):
+        cal = self._TransitionTo24hCalendar(
+            start="2024-01-01", end="2024-01-02", side=side
+        )
+        assert cal.valid_sides() == ["both", "left", "right", "neither"]
+        assert not cal.minutes.has_duplicates
+
+    def test_class_level_valid_sides(self):
+        assert self._ListTuple24hCalendar.valid_sides() == ["left", "right"]
+        assert FakeCalendar.valid_sides() == ["both", "left", "right", "neither"]
+        assert ExchangeCalendar.valid_sides() == ["both", "left", "right", "neither"]
+
+
 def get_csv(name: str) -> pd.DataFrame:
     """Get csv file as DataFrame for given calendar `name`."""
     filename = name.replace("/", "-").lower() + ".csv"
