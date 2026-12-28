@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from exchange_calendars import ExchangeCalendar
+from exchange_calendars.always_open import AlwaysOpenCalendar
 from exchange_calendars.calendar_utils import ExchangeCalendarDispatcher
 from exchange_calendars.exchange_calendar_iepa import IEPAExchangeCalendar
 from exchange_calendars.errors import (
@@ -165,3 +166,35 @@ class CalendarDispatcherTestCase(TestCase):
         self.assertIs(cal3, cal4)
         cal5 = self.dispatcher.get_calendar("IEPA", start=start, end=end, side="left")
         self.assertIsNot(cal4, cal5)
+
+    def test_get_calendar_epoch_zero(self):
+        self.dispatcher.register_calendar_type("24/7", AlwaysOpenCalendar)
+        epoch = pd.Timestamp("1970-01-01")
+
+        cal_start_int = self.dispatcher.get_calendar("24/7", start=0, end="1970-01-05")
+        self.assertEqual(cal_start_int.first_session, epoch)
+        self.assertEqual(cal_start_int.last_session, pd.Timestamp("1970-01-05"))
+
+        cal_start_float = self.dispatcher.get_calendar(
+            "24/7", start=0.0, end="1970-01-05"
+        )
+        self.assertIs(cal_start_float, cal_start_int)
+
+        cal_start_str = self.dispatcher.get_calendar(
+            "24/7", start="1970-01-01", end="1970-01-05"
+        )
+        self.assertIs(cal_start_str, cal_start_int)
+
+        cal_end_int = self.dispatcher.get_calendar("24/7", start="1969-12-25", end=0)
+        self.assertEqual(cal_end_int.first_session, pd.Timestamp("1969-12-25"))
+        self.assertEqual(cal_end_int.last_session, epoch)
+
+        cal_end_float = self.dispatcher.get_calendar(
+            "24/7", start="1969-12-25", end=0.0
+        )
+        self.assertIs(cal_end_float, cal_end_int)
+
+        cal_end_str = self.dispatcher.get_calendar(
+            "24/7", start="1969-12-25", end="1970-01-01"
+        )
+        self.assertIs(cal_end_str, cal_end_int)

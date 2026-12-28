@@ -315,11 +315,11 @@ class ExchangeCalendarDispatcher:
                 )
             return self._calendars[name]
 
-        if kwargs.get("start"):
+        if kwargs.get("start") is not None:
             kwargs["start"] = parse_date(kwargs["start"], "start", raise_oob=False)
         else:
             kwargs["start"] = None
-        if kwargs.get("end"):
+        if kwargs.get("end") is not None:
             kwargs["end"] = parse_date(kwargs["end"], "end", raise_oob=False)
         else:
             kwargs["end"] = None
