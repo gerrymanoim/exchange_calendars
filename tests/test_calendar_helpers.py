@@ -221,6 +221,40 @@ def test_parse_timestamp_with_second(second, sides, param_name):
             assert parsed == pd.Timestamp("2021-06-02 23:02", tz=UTC)
 
 
+def test_parse_timestamp_dst_rounding_utc_false(param_name):
+    ny = ZoneInfo("America/New_York")
+
+    # Spring-forward transition (02:00 is nonexistent).
+    spring = pd.Timestamp("2022-03-13 01:59:30", tz=ny)
+    parsed = m.parse_timestamp(
+        spring, param_name, raise_oob=False, side="right", utc=False
+    )
+    assert parsed == pd.Timestamp("2022-03-13 03:00:00", tz=ny)
+    assert parsed.tz == ny
+
+    # Fall-back transition (01:00 occurs twice).
+    pre_fallback = pd.Timestamp("2022-11-06 00:59:30", tz=ny)
+    parsed = m.parse_timestamp(
+        pre_fallback, param_name, raise_oob=False, side="right", utc=False
+    )
+    assert parsed == pd.Timestamp("2022-11-06 05:00:00", tz=UTC).tz_convert(ny)
+    assert parsed.tz == ny
+
+    end_first_fold = pd.Timestamp("2022-11-06 01:59:30-04:00").tz_convert(ny)
+    parsed = m.parse_timestamp(
+        end_first_fold, param_name, raise_oob=False, side="right", utc=False
+    )
+    assert parsed == pd.Timestamp("2022-11-06 06:00:00", tz=UTC).tz_convert(ny)
+    assert parsed.tz == ny
+
+    second_fold = pd.Timestamp("2022-11-06 01:00:30-05:00").tz_convert(ny)
+    parsed = m.parse_timestamp(
+        second_fold, param_name, raise_oob=False, side="left", utc=False
+    )
+    assert parsed == pd.Timestamp("2022-11-06 06:00:00", tz=UTC).tz_convert(ny)
+    assert parsed.tz == ny
+
+
 def test_parse_timestamp_error_malformed(malformed, param_name, calendar):
     expected_error = TypeError if isinstance(malformed, tuple) else ValueError
     error_msg = re.escape(
@@ -317,6 +351,89 @@ def test_parse_date_or_minute_oob(
         f(date_too_early)
     with pytest.raises(errors.DateOutOfBounds):
         f(date_too_late)
+
+
+def test_parse_date_or_minute_dst_rounding(param_name):
+    ny = ZoneInfo("America/New_York")
+    cal_right = calendar_utils.XNYSExchangeCalendar(
+        start="2022-01-01", end="2022-12-31", side="right"
+    )
+    cal_left = calendar_utils.XNYSExchangeCalendar(
+        start="2022-01-01", end="2022-12-31", side="left"
+    )
+    cal_both = calendar_utils.XNYSExchangeCalendar(
+        start="2022-01-01", end="2022-12-31", side="both"
+    )
+
+    # Spring-forward transition (02:00 is nonexistent).
+    spring_ts = pd.Timestamp("2022-03-13 01:59:30", tz=ny)
+    spring_dt = datetime.datetime(2022, 3, 13, 1, 59, 30, tzinfo=ny)
+    assert m.parse_date_or_minute(spring_ts, param_name, cal_right) == (
+        pd.Timestamp("2022-03-13 07:00", tz=UTC),
+        True,
+    )
+    assert m.parse_date_or_minute(spring_dt, param_name, cal_right) == (
+        pd.Timestamp("2022-03-13 07:00", tz=UTC),
+        True,
+    )
+    assert m.parse_date_or_minute(spring_ts, param_name, cal_left) == (
+        pd.Timestamp("2022-03-13 06:59", tz=UTC),
+        True,
+    )
+
+    # Fall-back transition (01:00 occurs twice).
+    pre_fallback = pd.Timestamp("2022-11-06 00:59:30", tz=ny)
+    assert m.parse_date_or_minute(pre_fallback, param_name, cal_right) == (
+        pd.Timestamp("2022-11-06 05:00", tz=UTC),
+        True,
+    )
+    end_first_fold = pd.Timestamp("2022-11-06 01:59:30-04:00").tz_convert(ny)
+    assert m.parse_date_or_minute(end_first_fold, param_name, cal_right) == (
+        pd.Timestamp("2022-11-06 06:00", tz=UTC),
+        True,
+    )
+    first_fold_ts = pd.Timestamp("2022-11-06 01:00:30-04:00").tz_convert(ny)
+    second_fold_ts = pd.Timestamp("2022-11-06 01:00:30-05:00").tz_convert(ny)
+    assert m.parse_date_or_minute(first_fold_ts, param_name, cal_left) == (
+        pd.Timestamp("2022-11-06 05:00", tz=UTC),
+        True,
+    )
+    assert m.parse_date_or_minute(second_fold_ts, param_name, cal_left) == (
+        pd.Timestamp("2022-11-06 06:00", tz=UTC),
+        True,
+    )
+    first_fold_dt = datetime.datetime(2022, 11, 6, 1, 0, 30, tzinfo=ny, fold=0)
+    second_fold_dt = datetime.datetime(2022, 11, 6, 1, 0, 30, tzinfo=ny, fold=1)
+    assert m.parse_date_or_minute(first_fold_dt, param_name, cal_left) == (
+        pd.Timestamp("2022-11-06 05:00", tz=UTC),
+        True,
+    )
+    assert m.parse_date_or_minute(second_fold_dt, param_name, cal_left) == (
+        pd.Timestamp("2022-11-06 06:00", tz=UTC),
+        True,
+    )
+
+    # Sub-minute tz-aware input is still rejected if `side` is 'both'.
+    with pytest.raises(ValueError, match="cannot have a non-zero second"):
+        m.parse_date_or_minute(spring_ts, param_name, cal_both)
+
+    # Tz-aware midnight is still parsed as a UTC minute, whereas tz-naive
+    # dates and timestamps keep their existing behavior.
+    assert m.parse_date_or_minute(
+        pd.Timestamp("2022-03-13 00:00", tz=ny), param_name, cal_right
+    ) == (pd.Timestamp("2022-03-13 05:00", tz=UTC), True)
+    assert m.parse_date_or_minute("2022-03-13", param_name, cal_right) == (
+        pd.Timestamp("2022-03-13"),
+        False,
+    )
+    assert m.parse_date_or_minute("2022-03-13 00:00:30", param_name, cal_left) == (
+        pd.Timestamp("2022-03-13"),
+        False,
+    )
+    assert m.parse_date_or_minute("2022-03-13 00:00:30", param_name, cal_right) == (
+        pd.Timestamp("2022-03-13 00:01", tz=UTC),
+        True,
+    )
 
 
 def test_parse_date(date_mult, param_name):
