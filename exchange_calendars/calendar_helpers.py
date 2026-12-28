@@ -148,7 +148,24 @@ def to_utc(ts: pd.Timestamp) -> pd.Timestamp:
         return ts.tz_localize(UTC)
 
 
-def parse_timestamp(  # noqa: C901, PLR0912
+def _to_timestamp(timestamp: Date | Minute, param_name: str) -> pd.Timestamp:
+    """Convert input to a pd.Timestamp."""
+    if isinstance(timestamp, pd.Timestamp):
+        return timestamp
+    try:
+        return pd.Timestamp(timestamp)
+    except Exception as e:
+        msg = (
+            f"Parameter `{param_name}` received as '{timestamp}' although"
+            f" a Date or Minute must be passed as a pd.Timestamp or a"
+            f" valid single-argument input to pd.Timestamp."
+        )
+        if isinstance(e, TypeError):
+            raise TypeError(msg) from e
+        raise ValueError(msg) from e
+
+
+def parse_timestamp(
     timestamp: Date | Minute,
     param_name: str = "minute",
     calendar: ExchangeCalendar | None = None,
@@ -205,20 +222,7 @@ def parse_timestamp(  # noqa: C901, PLR0912
         although timestamp is either before `calendar`'s first trading
         minute or after `calendar`'s last trading minute.
     """
-    if isinstance(timestamp, pd.Timestamp):
-        ts = timestamp
-    else:
-        try:
-            ts = pd.Timestamp(timestamp)
-        except Exception as e:
-            msg = (
-                f"Parameter `{param_name}` received as '{timestamp}' although"
-                f" a Date or Minute must be passed as a pd.Timestamp or a"
-                f" valid single-argument input to pd.Timestamp."
-            )
-            if isinstance(e, TypeError):
-                raise TypeError(msg) from e
-            raise ValueError(msg) from e
+    ts = _to_timestamp(timestamp, param_name)
 
     if utc and ts.tz is not UTC:
         ts = ts.tz_localize(UTC) if ts.tz is None else ts.tz_convert(UTC)
@@ -277,13 +281,16 @@ def parse_date_or_minute(
         [1] Boolean indicating if input was interpreted as a Minute (True)
             or a Date (False).
     """
-    ts = parse_timestamp(ts, param_name, calendar, raise_oob=False, utc=False)
-    is_time = not is_date(ts)
-    ts = to_utc(ts) if is_time else ts
-    if is_time and calendar._minute_oob(ts):  # noqa: SLF001
-        raise errors.MinuteOutOfBounds(calendar, ts, param_name)
-    if not is_time and calendar._date_oob(ts):  # noqa: SLF001
-        raise errors.DateOutOfBounds(calendar, ts, param_name)
+    raw_ts = _to_timestamp(ts, param_name)
+    is_time = not is_date(raw_ts)
+    if is_time:
+        ts = parse_timestamp(raw_ts, param_name, calendar, raise_oob=False, utc=True)
+        if ts < calendar.first_session_open or ts > calendar.last_session_close:
+            raise errors.MinuteOutOfBounds(calendar, ts, param_name)
+    else:
+        ts = raw_ts
+        if calendar._date_oob(ts):  # noqa: SLF001
+            raise errors.DateOutOfBounds(calendar, ts, param_name)
     return ts, is_time
 
 
@@ -465,18 +472,23 @@ class _TradingIndex:
         self.curtail_overlaps = curtail_overlaps
 
         # parse `start_` and `end_`
-        start_, self.start_as_time = parse_date_or_minute(start_, "start", calendar)
-        end_, self.end_as_time = parse_date_or_minute(end_, "end", calendar)
-        self.start_, self.end_ = start_, end_
-        # define start and end as sessions
-        start = (
-            calendar.minute_to_session(start_, "next") if self.start_as_time else start_
+        parsed_start, self.start_as_time = parse_date_or_minute(
+            start_, "start", calendar
         )
-        end = calendar.minute_to_session(end_, "previous") if self.end_as_time else end_
+        parsed_end, self.end_as_time = parse_date_or_minute(end_, "end", calendar)
+        self.start_, self.end_ = parsed_start, parsed_end
 
         # get session bound values over requested range
-        slice_start = calendar.sessions.searchsorted(start)
-        slice_end = calendar.sessions.searchsorted(end, side="right")
+        slice_start = (
+            calendar.closes_nanos.searchsorted(parsed_start.value, side="left")
+            if self.start_as_time
+            else calendar.sessions.searchsorted(parsed_start)
+        )
+        slice_end = (
+            calendar.opens_nanos.searchsorted(parsed_end.value, side="right")
+            if self.end_as_time
+            else calendar.sessions.searchsorted(parsed_end, side="right")
+        )
         slce = slice(slice_start, slice_end)
 
         self.interval_nanos = period.value
