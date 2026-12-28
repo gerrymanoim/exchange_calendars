@@ -13,6 +13,11 @@ References for precomputed BSE/NSE holidays:
     Zerodha: https://zerodha.com/z-connect/category/traders-zone/holidays
 Although NSE/BSE provides only current year's dates, Zerodha provides
 holidays since 2013.
+
+BSE's historical SENSEX data holds no value for the 1998 weekdays listed as
+holidays below. The data holds a value for 1 January of 1999, 2001 and 2004
+(hence those three dates are not listed):
+    https://www.bseindia.com/indices/IndexArchiveData.html
 """
 
 precomputed_bse_holidays = pd.to_datetime(
@@ -34,11 +39,23 @@ precomputed_bse_holidays = pd.to_datetime(
         "1997-10-29",
         "1997-10-31",
         "1997-12-25",
+        "1998-01-26",
+        "1998-01-30",
+        "1998-02-25",
+        "1998-03-13",
         "1998-04-09",
         "1998-04-14",
         "1998-04-28",
+        "1998-05-01",
+        "1998-05-07",
+        "1998-05-11",
+        "1998-08-26",
+        "1998-10-01",
+        "1998-10-02",
+        "1998-10-21",
+        "1998-10-22",
+        "1998-11-04",
         "1998-12-25",
-        "1999-01-01",
         "1999-01-20",
         "1999-01-26",
         "1999-03-02",
@@ -65,7 +82,6 @@ precomputed_bse_holidays = pd.to_datetime(
         "2000-09-01",
         "2000-10-02",
         "2000-12-25",
-        "2001-01-01",
         "2001-01-26",
         "2001-03-06",
         "2001-04-05",
@@ -99,7 +115,6 @@ precomputed_bse_holidays = pd.to_datetime(
         "2003-10-02",
         "2003-11-26",
         "2003-12-25",
-        "2004-01-01",
         "2004-01-26",
         "2004-02-02",
         "2004-03-02",

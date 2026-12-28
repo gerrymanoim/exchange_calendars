@@ -27,6 +27,19 @@ class TestXBOMCalendar(ExchangeCalendarTestBase):
     @pytest.fixture
     def regular_holidays_sample(self):
         yield [
+            "1998-01-26",
+            "1998-01-30",
+            "1998-02-25",
+            "1998-03-13",
+            "1998-05-01",
+            "1998-05-07",
+            "1998-05-11",
+            "1998-08-26",
+            "1998-10-01",
+            "1998-10-02",
+            "1998-10-21",
+            "1998-10-22",
+            "1998-11-04",
             "2017-01-26",
             "2017-02-24",
             "2017-03-13",
@@ -46,6 +59,10 @@ class TestXBOMCalendar(ExchangeCalendarTestBase):
     @pytest.fixture
     def non_holidays_sample(self):
         yield [
+            # BSE traded on New Year's Day in each of these years.
+            "1999-01-01",
+            "2001-01-01",
+            "2004-01-01",
             # Special trading session on Saturday, January 20, 2024.
             "2024-01-20",
             # Special trading session on Saturday, February 1, 2025.
