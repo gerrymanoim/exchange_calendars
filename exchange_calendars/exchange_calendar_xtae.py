@@ -77,9 +77,11 @@ class SundayUntil2026(HolidayCalendar):
     def holidays(self, start=None, end=None, return_name=False):  # noqa: ARG002
         limit = pd.Timestamp("2026-01-05")
         if start is None:
-            start = pd.Timestamp(AbstractHolidayCalendar.start_date)
+            start = AbstractHolidayCalendar.start_date
         if end is None:
-            end = pd.Timestamp(AbstractHolidayCalendar.end_date)
+            end = AbstractHolidayCalendar.end_date
+        start = pd.Timestamp(start)
+        end = pd.Timestamp(end)
         effective_end = min(end, limit)
         if start > effective_end:
             return pd.DatetimeIndex([])
@@ -93,9 +95,11 @@ class FridayFrom2026(HolidayCalendar):
     def holidays(self, start=None, end=None, return_name=False):  # noqa: ARG002
         limit = pd.Timestamp("2026-01-05")
         if start is None:
-            start = pd.Timestamp(AbstractHolidayCalendar.start_date)
+            start = AbstractHolidayCalendar.start_date
         if end is None:
-            end = pd.Timestamp(AbstractHolidayCalendar.end_date)
+            end = AbstractHolidayCalendar.end_date
+        start = pd.Timestamp(start)
+        end = pd.Timestamp(end)
         effective_start = max(start, limit)
         if effective_start > end:
             return pd.DatetimeIndex([])
