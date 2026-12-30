@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import pytest
 import pandas as pd
 
@@ -196,6 +198,10 @@ class TestXHKGCalendar(ExchangeCalendarTestBase):
             + typhoon_days
             + mid_autumn_festival_holidays
         )
+
+    @pytest.fixture
+    def late_opens_sample(self) -> Iterator[list[str]]:
+        yield ["2020-08-19", "2021-06-28"]
 
     @pytest.fixture
     def early_closes_sample(self):
