@@ -50,13 +50,12 @@ test_min = [
     {include-group = "test"},
     "numpy==1.26.4",
 ]
-# Separate group required for test jobs running on python >= 3.14.
-# Might be able to remove this provision if/when bump min pandas to 2.0 and numpy to 2.0
-test_py14 = [
+# Separate group required for test jobs running on python >= 3.15. The minimum versions
+# are those of the earliest numpy and pandas releases to have wheels for python 3.15.
+test_py15 = [
     {include-group = "test"},
-    "numpy>=2.1; python_version<'3.14'",
-    "numpy>=2.3.2; python_version>='3.14'",
-    "pandas>=2.3.3; python_version>='3.14'",
+    "numpy>=2.5.2; python_version>='3.15'",
+    "pandas>=3.0.6; python_version>='3.15'",
 ]
 
 dev = [
@@ -80,7 +79,7 @@ exclude-newer = "2 days"
 conflicts = [
     [
       { group = "test_min" },
-      { group = "test_py14" },
+      { group = "test_py15" },
     ],
 ]
 
