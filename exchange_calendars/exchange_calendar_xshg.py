@@ -613,12 +613,7 @@ precomputed_shanghai_holidays = pd.to_datetime(
         "2026-10-05",
         "2026-10-06",
         "2026-10-07",
-        # 2027 holidays - weekdays within the public holidays of the State Council
-        # notice https://www.gov.cn/zhengce/content/202611/content_7085101.htm
-        # (Guo Ban Fa Ming Dian [2026] No. 10). Not yet confirmed by the SSE's own
-        # 2027 closure notice, see https://www.sse.com.cn/disclosure/dealinstruc/closed/list/
-        # Weekend make-up working days (2027-01-31, 02-14, 05-08, 09-26, 10-09) are
-        # not trading days.
+        # 2027 holidays - https://www.sse.com.cn/disclosure/announcement/general/c/c_20261223_10841920.shtml
         "2027-01-01",
         "2027-02-05",
         "2027-02-08",

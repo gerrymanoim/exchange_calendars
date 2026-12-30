@@ -94,7 +94,7 @@ class TestXSHGCalendar(ExchangeCalendarTestBase):
             "2026-10-05",  # Part of National Day 2026
             "2026-10-06",  # Part of National Day 2026
             "2026-10-07",  # Part of National Day 2026
-            # 2027 - weekdays within the State Council holiday notice
+            # 2027 - based on official announcement from Shanghai Stock Exchange
             "2027-01-01",  # New Year's Day 2027
             "2027-02-05",  # Part of Chinese New Year 2027
             "2027-02-08",  # Part of Chinese New Year 2027
