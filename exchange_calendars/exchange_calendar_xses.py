@@ -437,20 +437,26 @@ class XSESExchangeCalendar(PrecomputedExchangeCalendar):
     Exchange calendar for the Singapore Stock Exchange (XSES, SGX).
 
     Open time: 9:00 Asia/Singapore
-    Close time: 17:00 Asia/Singapore
+    Close time: 17:00 Asia/Singapore (12:00 on half days)
 
     NOTE: For now, we are skipping the intra-day break from 12:00 to 13:00.
 
-    This calendar lists holidays from 1986 onwards. It includes half days
-    for 2026 only. Regular trading on those days ends at 12:00 local time.
+    Due to the complexity around the Singaporean holidays, we hardcode a
+    list of holidays. Holidays are included from 1986. Half days are only
+    included from 2026.
+
+    TODO: Add the half days prior to 2026 (Chinese New Year's Eve,
+    Christmas Eve and New Year's Eve).
 
     References
     ----------
-    SGX trading hours and half days for 2026:
-        https://www.sgx.com/securities/trading
-    Accessed 2021-06-11 for 2021 holidays:
-        https://www.sgx.com/securities/trading#Trading%20Hours%20&%20Opening/Closing%20Routine
+    Holidays (SGX refers to this list for its holidays):
         https://www.mom.gov.sg/employment-practices/public-holidays
+        Accessed 2026-12-30 for 2027 holidays.
+        Accessed 2021-06-11 for 2021 holidays.
+    Trading hours and half days:
+        https://www.sgx.com/stock-exchange/trading
+        Accessed 2026-12-30 for 2026 and 2027 half days.
     """
 
     name = "XSES"
@@ -465,5 +471,14 @@ class XSESExchangeCalendar(PrecomputedExchangeCalendar):
     @property
     def special_closes_adhoc(self) -> list[tuple[time, pd.DatetimeIndex]]:
         """Half days on the eves of Chinese New Year, Christmas and New Year."""
-        half_days = pd.DatetimeIndex(["2026-02-16", "2026-12-24", "2026-12-31"])
+        half_days = pd.DatetimeIndex(
+            [
+                "2026-02-16",  # Chinese New Year's Eve
+                "2026-12-24",  # Christmas Eve
+                "2026-12-31",  # New Year's Eve
+                "2027-02-05",  # Chinese New Year's Eve
+                "2027-12-24",  # Christmas Eve
+                "2027-12-31",  # New Year's Eve
+            ]
+        )
         return [(time(12), half_days)]

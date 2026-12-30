@@ -29,7 +29,14 @@ class TestXSESCalendar(ExchangeCalendarTestBase):
 
     @pytest.fixture
     def early_closes_sample(self) -> Iterator[list[str]]:
-        yield ["2026-02-16", "2026-12-24", "2026-12-31"]
+        yield [
+            "2026-02-16",
+            "2026-12-24",
+            "2026-12-31",
+            "2027-02-05",
+            "2027-12-24",
+            "2027-12-31",
+        ]
 
     @pytest.fixture
     def early_closes_sample_time(self) -> Iterator[pd.Timedelta]:
@@ -54,6 +61,7 @@ class TestXSESCalendar(ExchangeCalendarTestBase):
             "2026-06-01",
             "2026-08-10",
             "2026-11-09",
+            "2027-02-08",
             "2027-03-10",
             "2027-05-20",
             "2027-10-28",
