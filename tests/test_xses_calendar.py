@@ -1,3 +1,6 @@
+from collections.abc import Iterator
+
+import pandas as pd
 import pytest
 
 from exchange_calendars.exchange_calendar_xses import XSESExchangeCalendar
@@ -23,6 +26,14 @@ class TestXSESCalendar(ExchangeCalendarTestBase):
     def max_session_hours(self):
         # Singapore stock exchange is open from 9am to 5pm
         yield 8
+
+    @pytest.fixture
+    def early_closes_sample(self) -> Iterator[list[str]]:
+        yield ["2026-02-16", "2026-12-24", "2026-12-31"]
+
+    @pytest.fixture
+    def early_closes_sample_time(self) -> Iterator[pd.Timedelta]:
+        yield pd.Timedelta(hours=12)
 
     @pytest.fixture
     def regular_holidays_sample(self):
