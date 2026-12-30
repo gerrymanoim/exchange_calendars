@@ -241,10 +241,15 @@ HKAdhocClosures = [
 ]
 
 
-# HKEX cancelled morning trading and opened at 13:30 on these dates.
+# HKEX cancelled morning trading on these dates.
+# https://www.hkex.com.hk/News/Regulatory-Announcements/2013/1305222news?sc_lang=en
+# https://www.hkex.com.hk/News/Regulatory-Announcements/2013/1309232news?sc_lang=en
+_OPEN_AT_1300 = pd.DatetimeIndex(["2013-05-22", "2013-09-23"])
+
 # https://www.hkex.com.hk/News/Market-Communications/2020/2008192news?sc_lang=en
 # https://www.hkex.com.hk/News/Market-Communications/2021/2106283news?sc_lang=en
-_AFTERNOON_ONLY = pd.DatetimeIndex(["2020-08-19", "2021-06-28"])
+_OPEN_AT_1330 = pd.DatetimeIndex(["2020-08-19", "2021-06-28"])
+_AFTERNOON_ONLY = _OPEN_AT_1300.union(_OPEN_AT_1330)
 
 
 def boxing_day_obs(dt):
@@ -406,7 +411,7 @@ class XHKGExchangeCalendar(PrecomputedExchangeCalendar):
     @property
     def special_opens_adhoc(self) -> list[tuple[time, pd.DatetimeIndex]]:
         """Sessions that opened late due to severe weather."""
-        return [(time(13, 30), _AFTERNOON_ONLY)]
+        return [(time(13), _OPEN_AT_1300), (time(13, 30), _OPEN_AT_1330)]
 
     def apply_special_offsets(
         self, sessions: pd.DatetimeIndex, start: pd.Timestamp, end: pd.Timestamp
