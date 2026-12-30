@@ -441,14 +441,13 @@ class XSESExchangeCalendar(PrecomputedExchangeCalendar):
 
     NOTE: For now, we are skipping the intra-day break from 12:00 to 13:00.
 
-    Due to the complexity around the Singaporean holidays, we are hardcoding
-    a list of holidays covering 1986-2021, inclusive.
-
-    TODO: There are a handful of half-days (day before Chinese New Year,
-    Christmas Eve, etc.). We will add those later.
+    This calendar lists holidays from 1986 onwards. It includes half days
+    for 2026 only. Regular trading on those days ends at 12:00 local time.
 
     References
     ----------
+    SGX trading hours and half days for 2026:
+        https://www.sgx.com/securities/trading
     Accessed 2021-06-11 for 2021 holidays:
         https://www.sgx.com/securities/trading#Trading%20Hours%20&%20Opening/Closing%20Routine
         https://www.mom.gov.sg/employment-practices/public-holidays
@@ -462,3 +461,9 @@ class XSESExchangeCalendar(PrecomputedExchangeCalendar):
     @classmethod
     def precomputed_holidays(cls):
         return precomputed_ses_holidays
+
+    @property
+    def special_closes_adhoc(self) -> list[tuple[time, pd.DatetimeIndex]]:
+        """Half days on the eves of Chinese New Year, Christmas and New Year."""
+        half_days = pd.DatetimeIndex(["2026-02-16", "2026-12-24", "2026-12-31"])
+        return [(time(12), half_days)]
