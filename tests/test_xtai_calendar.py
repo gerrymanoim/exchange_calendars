@@ -15,11 +15,6 @@ class TestXTAICalendar(ExchangeCalendarTestBase):
         # The XTAI is open from 9:00AM to 1:30PM
         yield 4.5
 
-    def test_saturday_makeup_day_after_2018(
-        self, default_calendar: XTAIExchangeCalendar
-    ) -> None:
-        assert not default_calendar.is_session("2019-01-19")
-
     @pytest.fixture
     def regular_holidays_sample(self):
         yield [
@@ -95,6 +90,7 @@ class TestXTAICalendar(ExchangeCalendarTestBase):
         yield [
             "2005-05-02",  # Labour Day on Sunday, May 1st.
             "2011-05-02",  # Labour Day on Sunday, May 1st.
+            "2019-01-19",  # TWSE stopped trading on Saturday make-up workdays from 2019
             "2022-02-04",  # Adjusted Holiday
             "2023-01-18",  # No trading
             "2024-10-31",  # Typhoon Kong-rey
