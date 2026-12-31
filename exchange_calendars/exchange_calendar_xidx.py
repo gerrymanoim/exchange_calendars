@@ -30,8 +30,6 @@ class XIDXExchangeCalendar(ExchangeCalendar):
     Exchange calendar for the Indonesia Stock Exchange (XIDX).
     https://www.idx.co.id/en/news/trading-holiday
 
-    2027 holidays per IDX announcement Peng-00169/BEI.POP/09-2026 (2026-09-16).
-
     Open Time: 09:00, Western Indonesian Time (WIB)
     Close Time: 15:50, Western Indonesian Time (WIB)
 
@@ -55,6 +53,11 @@ class XIDXExchangeCalendar(ExchangeCalendar):
 
     Election holidays are also observed, as well as additional "common
     leave" days around many holidays.
+
+    References
+    ----------
+    Official source for trading holidays (valid as of December 2026):
+        https://www.idx.co.id/en/news/trading-holiday
     """
 
     name = "XIDX"
@@ -136,7 +139,6 @@ class XIDXExchangeCalendar(ExchangeCalendar):
             "2003-08-18",
             "2006-08-18",
             "2008-08-18",
-            # IDX announcement Peng-00149/BEI.POP/08-2025 (2025-08-08).
             "2025-08-18",
             # Common leave for Good Friday.
             "2027-03-25",
