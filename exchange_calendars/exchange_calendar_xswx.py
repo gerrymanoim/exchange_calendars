@@ -33,52 +33,11 @@ from .exchange_calendar import HolidayCalendar, ExchangeCalendar
 
 # Regular Holidays
 # ----------------
-# Sources for the historical holiday regime (SWX Swiss Exchange notices and
-# trading calendars, as archived by the Internet Archive):
-#   [1] SWX message 72/99 (11.10.1999), trading calendar 1999/2000
-#       http://web.archive.org/web/2005/http://www.swx.com/swx_messages/1999/swx7299_calendar.pdf
-#   [2] SWX messages 71/2000 (27.09.2000) and 90/2000 (29.11.2000), trading
-#       calendar 2000/2001
-#       http://web.archive.org/web/2006/http://www.swx.com/swx_messages/2000/swx9000_calendar.pdf
-#   [3] SWX message 44/2001 (15.05.2001), trading calendar effective 25 June
-#       2001: 2 January, Ascension Day, Whit Monday and 1 August are trading
-#       days for equities (closed for fixed income only)
-#       http://web.archive.org/web/2006/http://www.swx.com/swx_messages/2001/swx4401e.pdf
-#   [4] SWX message 107/2001 (19.11.2001), 24.12.2001 not a trading day
-#       http://web.archive.org/web/2006/http://www.swx.com/swx_messages/2001/swx10701e.pdf
-#   [5] SWX trading calendar 2001/2002
-#       http://web.archive.org/web/2003/http://www.swx.com/market/tradcal2002.pdf
-#   [6] SWX message 56/2002 (10.07.2002), 24 and 31 December 2002 and
-#       2 January 2003 closed
-#       http://web.archive.org/web/2006/http://www.swx.com/swx_messages/2002/swx5602e.pdf
-#   [7] SWX message 09/2003 (20.02.2003), Ascension Day and Whit Monday are
-#       exchange holidays "in future"; 1 August remains a trading day
-#       http://web.archive.org/web/2006/http://www.swx.com/swx_messages/2003/swx0903e.pdf
-#   [8] SWX trading calendar 2002/2003
-#       http://web.archive.org/web/2003/http://www.swx.com/market/tradcal2003.pdf
-#   [9] SWX message 58/2003 (30.07.2003), 24 and 31 December 2003 and
-#       2 January 2004 closed
-#       http://web.archive.org/web/2004/http://www.swx.com/swx_messages/2003/swx5803d.pdf
-#   [10] SWX message 51/2004 (26.08.2004), 24 and 31 December 2004 closed
-#       http://web.archive.org/web/2006/http://www.swx.com/swx_messages/2004/swx5104e.pdf
-#   [11] SWX trading calendar 2005 (1 August 2005 closed for fixed income only)
-#       http://web.archive.org/web/2005/http://www.swx.com/download/trading/information/trading_calendar/calendar_2005.pdf
-#   [12] SWX trading calendar 2006 (1 August 2006 a market holiday)
-#       http://web.archive.org/web/20060324041803/http://www.swx.com/trading/information/calendar/2006/grid_en.html
-#   [13] SWX message 09/2006 (16.02.2006), holidays that "will generally
-#       apply": 1 and 2 January, Good Friday, Easter Monday, 1 May, Ascension
-#       Day, Whit Monday, 1 August, 25 and 26 December
-#       http://web.archive.org/web/20060720021640/http://www.swx.com/swx_messages/2006/swx0906e.pdf
-#   [14] SIX Swiss Exchange daily price history of SIX-listed shares, as
-#       published by SIX (from 15 December 1997): traded volume on
-#       24 and 31 December 1997; no bar on 24 or 31 December 1998
-#       https://www.six-group.com/en/market-data/shares.html
-#   [15] Daily bars of an independent commercial data vendor: traded volume
-#       on 24 and 31 December 1996
 NewYearsDay = new_years_day()
 
-# Berchtold's Day was a trading day in 2002 only [3][4][5]. It was closed in
-# 2001 [2] and from 2003 [6][8][9].
+# Berchtold's Day was a trading day in 2002 only.
+# https://mondovisione.com/media-and-resources/news/change-in-swx-trading-hours-and-trading-calendar-effective-25-june-2001-2011124/
+# Share prices show no trading on 2 January from 2003.
 BerchtoldsDayUntil2001 = Holiday(
     "Berchtold's Day",
     month=1,
@@ -95,8 +54,9 @@ BerchtoldsDayFrom2003 = Holiday(
 
 EuropeanLabourDay = european_labour_day()
 
-# Ascension Day and Whit Monday were trading days in 2002 only [3][5]. Both
-# were closed in 2000 and 2001 [1][2] and from 2003 [7][8].
+# Ascension Day and Whit Monday were trading days in 2002 only.
+# https://mondovisione.com/media-and-resources/news/change-in-swx-trading-hours-and-trading-calendar-effective-25-june-2001-2011124/
+# https://www.eurex.com/resource/blob/279848/d2bb9462417d945975fe38c7c6e7db4c/data/cf0552004e.pdf.pdf
 AscensionDayUntil2001 = ascension_day(end_date="2001-12-31")
 
 AscensionDayFrom2003 = ascension_day(start_date="2003-01-01")
@@ -105,8 +65,9 @@ WhitMondayUntil2001 = whit_monday(end_date="2001-12-31")
 
 WhitMondayFrom2003 = whit_monday(start_date="2003-01-01")
 
-# Swiss National Day was closed in 2000 [1][2], a trading day from 2001
-# through 2005 [3][5][7][8][11] and closed again from 2006 [12][13].
+# Swiss National Day was a trading day from 2001 through 2005.
+# https://mondovisione.com/media-and-resources/news/change-in-swx-trading-hours-and-trading-calendar-effective-25-june-2001-2011124/
+# http://web.archive.org/web/20060324041803/http://www.swx.com/trading/information/calendar/2006/grid_en.html
 SwissNationalDayUntil2000 = Holiday(
     "Swiss National Day",
     month=8,
@@ -121,9 +82,8 @@ SwissNationalDayFrom2006 = Holiday(
     start_date="2006-01-01",
 )
 
-# Christmas Eve and New Year's Eve were trading days in 1996 [15] and 1997
-# [14] and closed from 1998 [1][14]. No evidence was found for the years before
-# 1996, which keep both days as holidays.
+# Share prices show that Christmas Eve and New Year's Eve were trading days in 1996
+# and 1997. The years before 1996 have not been verified.
 ChristmasEveUntil1995 = christmas_eve(end_date="1995-12-31")
 
 ChristmasEveFrom1998 = christmas_eve(start_date="1998-01-01")
@@ -135,12 +95,6 @@ BoxingDay = boxing_day()
 NewYearsEveUntil1995 = new_years_eve(end_date="1995-12-31")
 
 NewYearsEveFrom1998 = new_years_eve(start_date="1998-01-01")
-
-# Ad-hoc Holidays
-# ---------------
-# Monday 3 January 2000 was an exchange holiday ("customer holiday") for the
-# year 2000 changeover [1].
-Y2KCustomerHoliday = Timestamp("2000-01-03")
 
 
 class XSWXExchangeCalendar(ExchangeCalendar):
@@ -163,9 +117,6 @@ class XSWXExchangeCalendar(ExchangeCalendar):
     - Christmas Day
     - Boxing Day
     - New Year's Eve (not observed in 1996 and 1997)
-
-    Ad-hoc Holidays:
-    - 3 January 2000 (year 2000 changeover)
     """
 
     name = "XSWX"
@@ -203,4 +154,8 @@ class XSWXExchangeCalendar(ExchangeCalendar):
 
     @property
     def adhoc_holidays(self):
-        return [Y2KCustomerHoliday]
+        return [
+            # The exchange closed on 3 January 2000 for the year 2000 changeover.
+            # http://web.archive.org/web/20050225143657/http://www.swx.com:80/swx_messages/1999/swx7299_calendar.pdf
+            Timestamp("2000-01-03")
+        ]
