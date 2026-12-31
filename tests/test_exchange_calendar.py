@@ -3471,16 +3471,22 @@ class ExchangeCalendarTestBase:
         delta_int = 20
         delta = pd.Timedelta(delta_int, "min")
 
-        # tests for rtrn with same time.
-
         def assertions(
             minute: pd.Timestamp,
+            session: pd.Timestamp,
             target_session: pd.Timestamp,
             rtrn: pd.Timestamp,
         ):
-            assert (rtrn.hour == minute.hour) and (rtrn.minute == minute.minute)
-            assert rtrn >= ans.first_minutes[target_session]
-            assert rtrn <= ans.last_minutes[target_session]
+            translated = minute + (target_session - session)
+            expected = min(
+                max(translated, ans.first_minutes[target_session]),
+                ans.last_minutes[target_session],
+            )
+            if ans.session_has_break(target_session):
+                last_am = ans.last_am_minutes[target_session]
+                if last_am < expected < ans.first_pm_minutes[target_session]:
+                    expected = last_am
+            assert rtrn == expected
 
         sessions_unchanging_times_run = ans.sessions_unchanging_times_run
 
@@ -3489,42 +3495,42 @@ class ExchangeCalendarTestBase:
         target_sessions = sessions_unchanging_times_run[1:6]
         for i, target_session in enumerate(target_sessions):
             for minute in minutes:
-                assertions(minute, target_session, f(minute, i + 1))
+                assertions(minute, session, target_session, f(minute, i + 1))
 
         session = sessions_unchanging_times_run[-1]
         minutes = ans.get_session_edge_minutes(session, delta_int)
         target_sessions = sessions_unchanging_times_run[-6:-1]
         for i, target_session in enumerate(reversed(target_sessions)):
             for minute in minutes:
-                assertions(minute, target_session, f(minute, -(i + 1)))
+                assertions(minute, session, target_session, f(minute, -(i + 1)))
 
         sessions = ans.sessions_next_close_later[-5:]
         for session in sessions:
             target_session = ans.get_next_session(session)
             minute_ = ans.last_minutes[session]
             for minute in [minute_, minute_ - delta]:
-                assertions(minute, target_session, f(minute, 1))
+                assertions(minute, session, target_session, f(minute, 1))
 
         target_sessions = ans.sessions_next_close_earlier[-5:]
         for target_session in target_sessions:
             session = ans.get_next_session(target_session)  # previous close later
             minute_ = ans.last_minutes[session]
             for minute in [minute_, minute_ - delta]:
-                assertions(minute, target_session, f(minute, -1))
+                assertions(minute, session, target_session, f(minute, -1))
 
         sessions = ans.sessions_next_open_earlier[-5:]
         for session in sessions:
             target_session = ans.get_next_session(session)
             minute_ = ans.first_minutes[session]
             for minute in [minute_, minute_ + delta]:
-                assertions(minute, target_session, f(minute, 1))
+                assertions(minute, session, target_session, f(minute, 1))
 
         target_sessions = ans.sessions_next_open_later[-5:]
         for target_session in target_sessions:
             session = ans.get_next_session(target_session)  # previous open earlier
             minute_ = ans.first_minutes[session]
             for minute in [minute_, minute_ + delta]:
-                assertions(minute, target_session, f(minute, -1))
+                assertions(minute, session, target_session, f(minute, -1))
 
         if ans.has_a_session_with_break:
             sessions = ans.sessions_next_break_start_later[-5:]
@@ -3532,28 +3538,28 @@ class ExchangeCalendarTestBase:
                 target_session = ans.get_next_session(session)
                 minute_ = ans.last_am_minutes[session]
                 for minute in [minute_, minute_ - delta]:
-                    assertions(minute, target_session, f(minute, 1))
+                    assertions(minute, session, target_session, f(minute, 1))
 
             target_sessions = ans.sessions_next_break_start_earlier[-5:]
             for target_session in target_sessions:
                 session = ans.get_next_session(target_session)  # prev break start later
                 minute_ = ans.last_am_minutes[session]
                 for minute in [minute_, minute_ - delta]:
-                    assertions(minute, target_session, f(minute, -1))
+                    assertions(minute, session, target_session, f(minute, -1))
 
             sessions = ans.sessions_next_break_end_earlier[-5:]
             for session in sessions:
                 target_session = ans.get_next_session(session)
                 minute_ = ans.first_pm_minutes[session]
                 for minute in [minute_, minute_ + delta]:
-                    assertions(minute, target_session, f(minute, 1))
+                    assertions(minute, session, target_session, f(minute, 1))
 
             target_sessions = ans.sessions_next_break_end_later[-5:]
             for target_session in target_sessions:
                 session = ans.get_next_session(target_session)  # prev break end earlier
                 minute_ = ans.first_pm_minutes[session]
                 for minute in [minute_, minute_ + delta]:
-                    assertions(minute, target_session, f(minute, -1))
+                    assertions(minute, session, target_session, f(minute, -1))
 
         # tests for rtrn with different time.
 
