@@ -467,9 +467,6 @@ precomputed_bse_holidays = pd.to_datetime(
         "2026-11-10",
         "2026-11-24",
         "2026-12-25",
-        # The 2027 holidays are those of BSE Notice No. 20261222-8,
-        # "Trading Holidays for the Calendar Year 2027 for Equity and Equity
-        # Derivatives Segments":
         # https://www.bseindia.com/downloads/UploadDocs/Notices/20261222-8/20261222-8.pdf
         "2027-01-26",  # Republic Day
         "2027-03-10",  # Ramzan Id (Id-Ul-Fitr)
@@ -480,8 +477,6 @@ precomputed_bse_holidays = pd.to_datetime(
         "2027-04-19",  # Shri Mahavir Jayanti
         "2027-05-17",  # Bakri Id
         "2027-06-16",  # Muharram
-        # The notice lists this date as a holiday and schedules Muhurat Trading
-        # for it, at timings that BSE has yet to notify.
         "2027-10-29",  # Diwali Laxmi Pujan
     ]
 )
