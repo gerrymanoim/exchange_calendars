@@ -38,7 +38,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # TODO: add `macos-latest` back (see issue #726). macOS is excluded temporarily
+        # because GitHub is short of macOS runners (jobs are often cancelled unstarted).
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.14"]
 
     steps:
