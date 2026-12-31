@@ -1,5 +1,4 @@
 from datetime import time
-from itertools import chain
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -91,13 +90,6 @@ BoxingDay = boxing_day()
 
 WeekendBoxingDay = weekend_boxing_day()
 
-# The Toronto Stock Exchange halted trading on September 11, 2001 at 10:41 a.m.
-# EDT following the terrorist attacks in the United States (TSE News Releases
-# 573 & 574, 11 Sep 2001; CBC News, 12 Sep 2001), and remained closed on
-# September 12, 2001.
-September11EarlyClose = pd.DatetimeIndex(["2001-09-11"])
-September12ClosingsCanada = [pd.Timestamp("2001-09-12")]
-
 
 class XTSEExchangeCalendar(ExchangeCalendar):
     """
@@ -126,8 +118,8 @@ class XTSEExchangeCalendar(ExchangeCalendar):
     - Starting in 2010, if Christmas Eve falls on a weekday, the market
       closes at 1:00 pm that day. If it falls on a weekend, there is no
       early close.
-    - On September 11, 2001, trading was halted at 10:41 am following the
-      terrorist attacks in the US.
+    - On September 11, 2001, trading was halted at 10:41 am following 9/11
+      terrorist attacks in US.
     """
 
     regular_early_close = time(13)
@@ -161,7 +153,9 @@ class XTSEExchangeCalendar(ExchangeCalendar):
 
     @property
     def adhoc_holidays(self):
-        return list(chain(September12ClosingsCanada))
+        return [
+            pd.Timestamp("2001-09-12"),  # day following 9/11 terrorist attacks in US
+        ]
 
     @property
     def special_closes(self):
@@ -174,4 +168,9 @@ class XTSEExchangeCalendar(ExchangeCalendar):
 
     @property
     def special_closes_adhoc(self):
-        return [(time(10, 41), September11EarlyClose)]
+        return [
+            # trading halted following 9/11 terrorist attacks in US. "The TSX opened
+            # trading for 71 minutes before shutting down until Sept. 13" from
+            # https://www.cbc.ca/news/business/tsx-gains-u-s-markets-falter-on-day-of-remembrance-1.312095
+            (time(10, 41), pd.DatetimeIndex(["2001-09-11"]))
+        ]
