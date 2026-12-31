@@ -463,13 +463,19 @@ class XTAIExchangeCalendar(ExchangeCalendar):
     def special_weekmasks(
         self,
     ) -> list[tuple[pd.Timestamp | None, pd.Timestamp, str]]:
-        """Include the two Saturday make-up sessions in 2018.
+        """Include the Saturday make-up sessions in 2017 and 2018.
 
-        TODO: Add the Saturday make-up sessions prior to 2018.
+        TODO: Add the Saturday make-up sessions prior to 2017.
         """
         # TWSE stopped trading on weekend make-up workdays on 2019-01-01.
         # https://www.twse.com.tw/zh/about/company/history.html
         return [
+            # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20170201
+            (pd.Timestamp("2017-02-13"), pd.Timestamp("2017-02-19"), "1111110"),
+            # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20170601
+            (pd.Timestamp("2017-05-29"), pd.Timestamp("2017-06-04"), "1111110"),
+            # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20170901
+            (pd.Timestamp("2017-09-25"), pd.Timestamp("2017-10-01"), "1111110"),
             # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20180301
             (pd.Timestamp("2018-03-26"), pd.Timestamp("2018-04-01"), "1111110"),
             # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20181201

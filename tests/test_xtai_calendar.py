@@ -65,7 +65,10 @@ class TestXTAICalendar(ExchangeCalendarTestBase):
     @pytest.fixture
     def non_holidays_sample(self):
         yield [
-            # TWSE traded on both Saturday make-up workdays in 2018.
+            # TWSE traded on the Saturday make-up workdays in 2017 and 2018.
+            "2017-02-18",
+            "2017-06-03",
+            "2017-09-30",
             "2018-03-31",
             "2018-12-22",
             # Holidays falling on a Sat/Sun are made up on Fri/Mon respectively,
