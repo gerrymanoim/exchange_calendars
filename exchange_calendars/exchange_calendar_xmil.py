@@ -34,15 +34,6 @@ LabourDay = european_labour_day()
 
 Ferragosto = Holiday("Ferragosto", month=8, day=15)
 
-# Christmas Eve and New Year's Eve were full holidays through 2026. From 2027,
-# both days are half trading days if they fall on weekdays. On half trading
-# days, continuous trading ends at 13:55, the closing auction ends at 14:00,
-# and trading-at-last ends at 14:05 CET. Trading After Hours is closed.
-# Sources:
-#   - https://www.borsaitaliana.it/borsaitaliana/calendario-e-orari-di-negoziazione/calendario-borsa-orari-di-negoziazione.en.htm
-#   - https://www.borsaitaliana.it/borsaitaliana/calendario-e-orari-di-negoziazione/tradingcalendar2027.en.pdf
-#   - https://www.borsaitaliana.it/borsaitaliana/regolamenti/avvisi/64942-2026-istr.pdf
-#   - https://live.euronext.com/en/resources/trading-hours-holidays
 ChristmasEveBefore2027 = christmas_eve(end_date="2027")
 ChristmasEveInOrAfter2027 = christmas_eve(
     start_date="2027",
