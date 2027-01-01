@@ -148,7 +148,23 @@ def to_utc(ts: pd.Timestamp) -> pd.Timestamp:
         return ts.tz_localize(UTC)
 
 
-def parse_timestamp(  # noqa: C901, PLR0912
+def _to_timestamp(timestamp: Date | Minute, param_name: str) -> pd.Timestamp:
+    if isinstance(timestamp, pd.Timestamp):
+        return timestamp
+    try:
+        return pd.Timestamp(timestamp)
+    except Exception as e:
+        msg = (
+            f"Parameter `{param_name}` received as '{timestamp}' although"
+            f" a Date or Minute must be passed as a pd.Timestamp or a"
+            f" valid single-argument input to pd.Timestamp."
+        )
+        if isinstance(e, TypeError):
+            raise TypeError(msg) from e
+        raise ValueError(msg) from e
+
+
+def parse_timestamp(
     timestamp: Date | Minute,
     param_name: str = "minute",
     calendar: ExchangeCalendar | None = None,
@@ -205,20 +221,7 @@ def parse_timestamp(  # noqa: C901, PLR0912
         although timestamp is either before `calendar`'s first trading
         minute or after `calendar`'s last trading minute.
     """
-    if isinstance(timestamp, pd.Timestamp):
-        ts = timestamp
-    else:
-        try:
-            ts = pd.Timestamp(timestamp)
-        except Exception as e:
-            msg = (
-                f"Parameter `{param_name}` received as '{timestamp}' although"
-                f" a Date or Minute must be passed as a pd.Timestamp or a"
-                f" valid single-argument input to pd.Timestamp."
-            )
-            if isinstance(e, TypeError):
-                raise TypeError(msg) from e
-            raise ValueError(msg) from e
+    ts = _to_timestamp(timestamp, param_name)
 
     if utc and ts.tz is not UTC:
         ts = ts.tz_localize(UTC) if ts.tz is None else ts.tz_convert(UTC)
@@ -232,9 +235,17 @@ def parse_timestamp(  # noqa: C901, PLR0912
             )
         side = side if side is not None else calendar.side
         if side == "left":
-            ts = ts.floor("min")
+            ts = (
+                ts.tz_convert(UTC).floor("min").tz_convert(ts.tz)
+                if ts.tz is not None and ts.tz is not UTC
+                else ts.floor("min")
+            )
         elif side == "right":
-            ts = ts.ceil("min")
+            ts = (
+                ts.tz_convert(UTC).ceil("min").tz_convert(ts.tz)
+                if ts.tz is not None and ts.tz is not UTC
+                else ts.ceil("min")
+            )
         else:
             raise ValueError(
                 "`timestamp` cannot have a non-zero second (or more accurate)"
@@ -277,14 +288,20 @@ def parse_date_or_minute(
         [1] Boolean indicating if input was interpreted as a Minute (True)
             or a Date (False).
     """
-    ts = parse_timestamp(ts, param_name, calendar, raise_oob=False, utc=False)
-    is_time = not is_date(ts)
-    ts = to_utc(ts) if is_time else ts
-    if is_time and calendar._minute_oob(ts):  # noqa: SLF001
-        raise errors.MinuteOutOfBounds(calendar, ts, param_name)
-    if not is_time and calendar._date_oob(ts):  # noqa: SLF001
-        raise errors.DateOutOfBounds(calendar, ts, param_name)
-    return ts, is_time
+    parsed = _to_timestamp(ts, param_name)
+    # A tz-aware timestamp cannot represent a date (as `is_date` requires
+    # `ts.tz is None`). Converting a tz-aware timestamp to UTC before
+    # sub-minute rounding avoids nonexistent and ambiguous DST times.
+    parsed = parse_timestamp(
+        parsed, param_name, calendar, raise_oob=False, utc=parsed.tz is not None
+    )
+    is_time = not is_date(parsed)
+    parsed = to_utc(parsed) if is_time else parsed
+    if is_time and calendar._minute_oob(parsed):  # noqa: SLF001
+        raise errors.MinuteOutOfBounds(calendar, parsed, param_name)
+    if not is_time and calendar._date_oob(parsed):  # noqa: SLF001
+        raise errors.DateOutOfBounds(calendar, parsed, param_name)
+    return parsed, is_time
 
 
 def parse_trading_minute(
