@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import pytest
 import pandas as pd
 
@@ -196,6 +198,21 @@ class TestXHKGCalendar(ExchangeCalendarTestBase):
             + typhoon_days
             + mid_autumn_festival_holidays
         )
+
+    @pytest.fixture
+    def late_opens_sample(self) -> Iterator[list[str]]:
+        yield ["2013-05-22", "2013-09-23", "2020-08-19", "2021-06-28"]
+
+    def test_afternoon_only_minutes(
+        self, default_calendar: XHKGExchangeCalendar
+    ) -> None:
+        cal = default_calendar
+        for day in ("2013-05-22", "2013-09-23"):
+            assert cal.is_trading_minute(T(f"{day} 05:15Z"))
+            assert len(cal.session_minutes(day)) == 180
+        for day in ("2020-08-19", "2021-06-28"):
+            assert not cal.is_trading_minute(T(f"{day} 05:15Z"))
+            assert len(cal.session_minutes(day)) == 150
 
     @pytest.fixture
     def early_closes_sample(self):
