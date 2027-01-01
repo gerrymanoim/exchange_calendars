@@ -30,6 +30,17 @@ class TestXBELExchangeCalendar(ExchangeCalendarTestBase):
         ]
 
     @pytest.fixture
+    def adhoc_holidays_sample(self):
+        yield [
+            "2026-01-06",  # Security improvement of the trading platform
+            "2026-12-31",  # Trading system maintenance, statistics and data migration
+            "2027-01-04",  # Annual maintenance preparation
+            "2027-01-06",  # Christmas, second day off besides 7 January
+            "2027-05-04",  # Labour Day observed after Orthodox Easter Monday
+            "2027-12-31",  # Trading system maintenance, statistics and data migration
+        ]
+
+    @pytest.fixture
     def non_holidays_sample(self):
         yield [
             "2024-01-03",
