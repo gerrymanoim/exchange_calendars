@@ -171,6 +171,88 @@ def test_days_at_time(day, day_offset, time_offset, tz, expected):
     assert result == expected
 
 
+@pytest.mark.parametrize(
+    "period",
+    [
+        "0min",
+        pd.Timedelta(0),
+        0,
+        "-5min",
+        pd.Timedelta("-5min"),
+        -5,
+        pd.NaT,
+        None,
+        "NaT",
+        float("nan"),
+    ],
+)
+@pytest.mark.parametrize("intervals", [True, False])
+def test_trading_index_invalid_period(period, intervals):
+    cal = FakeCalendar(start="2022-01-03", end="2022-01-07")
+    with pytest.raises(
+        ValueError,
+        match=re.escape("`period` must be greater than zero although received as"),
+    ):
+        cal.trading_index("2022-01-03", "2022-01-04", period, intervals=intervals)
+
+
+@pytest.mark.parametrize("closed", ["bogus", "", None, 123])
+def test_trading_index_invalid_closed_intervals_false(closed):
+    cal = FakeCalendar(start="2022-01-03", end="2022-01-07")
+    expected_msg = (
+        "`closed` must be in ('left', 'right', 'both', 'neither')"
+        f" although received as '{closed}'."
+    )
+    with pytest.raises(ValueError, match=re.escape(expected_msg)):
+        cal.trading_index(
+            "2022-01-03", "2022-01-04", "5min", intervals=False, closed=closed
+        )
+
+
+@pytest.mark.parametrize("closed", ["bogus", "", None, 123])
+def test_trading_index_invalid_closed_intervals_true(closed):
+    cal = FakeCalendar(start="2022-01-03", end="2022-01-07")
+    expected_msg = (
+        f"`closed` must be in ('left', 'right') although received as '{closed}'."
+    )
+    with pytest.raises(ValueError, match=re.escape(expected_msg)):
+        cal.trading_index(
+            "2022-01-03", "2022-01-04", "5min", intervals=True, closed=closed
+        )
+
+
+@pytest.mark.parametrize("closed", ["both", "neither"])
+def test_trading_index_disallowed_closed_intervals_true(closed):
+    cal = FakeCalendar(start="2022-01-03", end="2022-01-07")
+    expected_msg = f"If `intervals` is True then `closed` cannot be '{closed}'."
+    with pytest.raises(ValueError, match=re.escape(expected_msg)):
+        cal.trading_index(
+            "2022-01-03", "2022-01-04", "5min", intervals=True, closed=closed
+        )
+
+
+def test_trading_index_valid_period_and_closed():
+    cal = FakeCalendar(start="2022-01-03", end="2022-01-07")
+    for closed in ("left", "right"):
+        idx = cal.trading_index(
+            "2022-01-03", "2022-01-04", "5min", intervals=True, closed=closed
+        )
+        assert isinstance(idx, pd.IntervalIndex)
+        assert not idx.empty
+
+    for closed in ("left", "right", "both", "neither"):
+        idx = cal.trading_index(
+            "2022-01-03", "2022-01-04", "5min", intervals=False, closed=closed
+        )
+        assert isinstance(idx, pd.DatetimeIndex)
+        assert not idx.empty
+
+    daily = cal.trading_index(
+        "2022-01-03", "2022-01-04", "1D", intervals=False, closed="bogus"
+    )
+    assert_index_equal(daily, cal.sessions_in_range("2022-01-03", "2022-01-04"))
+
+
 def get_csv(name: str) -> pd.DataFrame:
     """Get csv file as DataFrame for given calendar `name`."""
     filename = name.replace("/", "-").lower() + ".csv"
