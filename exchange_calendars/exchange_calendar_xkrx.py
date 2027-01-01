@@ -179,8 +179,8 @@ class XKRXExchangeCalendar(PrecomputedExchangeCalendar):
         ]
 
     # Every year's CSAT day, all schedules are delayed by:
-    #  before 1998-11-18: 30 minutes
-    #  after  1998-11-18: 1 hour
+    #  through 1998-11-18: 30 minutes
+    #  from    1999-11-17: 1 hour
 
     @property
     def special_offsets_adhoc(
@@ -202,7 +202,7 @@ class XKRXExchangeCalendar(PrecomputedExchangeCalendar):
                 pd.Timedelta(30, unit="m"),
                 pd.Timedelta(30, unit="m"),
                 precomputed_csat_days[
-                    precomputed_csat_days.slice_indexer("1993-08-20", "1998-11-17")
+                    precomputed_csat_days.slice_indexer("1993-08-20", "1998-11-18")
                 ],
             ),
             (
@@ -211,10 +211,25 @@ class XKRXExchangeCalendar(PrecomputedExchangeCalendar):
                 pd.Timedelta(1, unit="h"),
                 pd.Timedelta(1, unit="h"),
                 precomputed_csat_days[
-                    precomputed_csat_days.slice_indexer("1998-11-18", None)
+                    precomputed_csat_days.slice_indexer("1999-11-17", None)
                 ],
             ),
         ]
+
+    @property
+    def special_opens_adhoc(self) -> list[tuple[time, pd.DatetimeIndex]]:
+        """
+        Returns
+        -------
+        list: List of (time, DatetimeIndex) tuples that represent special
+         open times and corresponding DatetimeIndexes.
+        """
+        # The Korea Stock Exchange delayed its open by three hours on the
+        # day after the September 11 attacks and ran a shortened session
+        # from 12:00 to 15:00 KST.
+        # https://www.forbes.com/2001/09/12/0912marketsclose.html
+        # https://www.munhwa.com/article/10327954
+        return [(time(12, 0), pd.DatetimeIndex(["2001-09-12"]))]
 
     def _adjust_special_offsets(
         self,

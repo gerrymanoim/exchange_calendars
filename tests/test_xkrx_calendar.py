@@ -142,3 +142,55 @@ class TestXKRXCalendar(ExchangeCalendarTestBase):
     def test_feb_29_2022_in_lunar_calendar(self, default_calendar):
         # This test asserts that the following does not throw an exception.
         default_calendar.regular_holidays.holidays(date(2022, 3, 31), date(2022, 3, 31))
+
+    def test_csat_day_1998_delayed_by_30_minutes(self, default_calendar):
+        # 0930~1130, 1300~1500 => 1000~1200, 1330~1530
+        cal = default_calendar
+        tz = cal.tz
+        session = T("1998-11-18")
+
+        assert cal.session_open(session).tz_convert(tz) == pd.Timestamp(
+            "1998-11-18 10:00", tz=tz
+        )
+        assert cal.session_break_start(session).tz_convert(tz) == pd.Timestamp(
+            "1998-11-18 12:00", tz=tz
+        )
+        assert cal.session_break_end(session).tz_convert(tz) == pd.Timestamp(
+            "1998-11-18 13:30", tz=tz
+        )
+        assert cal.session_close(session).tz_convert(tz) == pd.Timestamp(
+            "1998-11-18 15:30", tz=tz
+        )
+
+    def test_csat_day_1999_delayed_by_one_hour(self, default_calendar):
+        # 0900~1200, 1300~1500 => 1000~1300, 1400~1600
+        cal = default_calendar
+        tz = cal.tz
+        session = T("1999-11-17")
+
+        assert cal.session_open(session).tz_convert(tz) == pd.Timestamp(
+            "1999-11-17 10:00", tz=tz
+        )
+        assert cal.session_break_start(session).tz_convert(tz) == pd.Timestamp(
+            "1999-11-17 13:00", tz=tz
+        )
+        assert cal.session_break_end(session).tz_convert(tz) == pd.Timestamp(
+            "1999-11-17 14:00", tz=tz
+        )
+        assert cal.session_close(session).tz_convert(tz) == pd.Timestamp(
+            "1999-11-17 16:00", tz=tz
+        )
+
+    def test_late_open_after_september_11_attacks(self, default_calendar):
+        # The session ran from 12:00 to 15:00 KST rather than 09:00 to 15:00.
+        cal = default_calendar
+        tz = cal.tz
+        session = T("2001-09-12")
+
+        assert session in cal.late_opens
+        assert cal.session_open(session).tz_convert(tz) == pd.Timestamp(
+            "2001-09-12 12:00", tz=tz
+        )
+        assert cal.session_close(session).tz_convert(tz) == pd.Timestamp(
+            "2001-09-12 15:00", tz=tz
+        )
