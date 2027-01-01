@@ -71,6 +71,11 @@ class TestASEXCalendar(ExchangeCalendarTestBase):
             "2011-03-07",
             "2014-03-03",
             "2018-02-19",
+            # Western Good Friday and Easter Monday (observed from 2001)
+            "2001-04-13",
+            "2001-04-16",
+            "2002-03-29",
+            "2002-04-01",
         ]
 
     @pytest.fixture
@@ -121,6 +126,11 @@ class TestASEXCalendar(ExchangeCalendarTestBase):
             # 2nd Day of Christmas on Saturday, Dec 26th. NB 25th, 24th both holidays.
             "2015-12-23",
             "2015-12-28",
+            # Western Good Friday and Easter Monday prior to 2001
+            "1999-04-02",
+            "1999-04-05",
+            "2000-04-21",
+            "2000-04-24",
         ]
 
     # Calendar-specific tests
@@ -143,3 +153,20 @@ class TestASEXCalendar(ExchangeCalendarTestBase):
 
         close_time = cal.closes["2008-09-30"]
         assert close_time == pd.Timestamp("2008-09-30 17:20", tz=tz)
+
+    def test_western_easter_start_2001(self, default_calendar):
+        """Verify Western Good Friday and Easter Monday are observed from 2001."""
+        cal = default_calendar
+
+        # Western Good Friday and Easter Monday were trading days before 2001.
+        for date in ("1999-04-02", "1999-04-05", "2000-04-21", "2000-04-24"):
+            assert cal.is_session(date)
+
+        # Orthodox Good Friday and Easter Monday were holidays before 2001.
+        for date in ("1999-04-09", "1999-04-12", "2000-04-28", "2000-05-01"):
+            assert not cal.is_session(date)
+
+        # Western Good Friday and Easter Monday are holidays from 2001 onwards.
+        # Western and Orthodox Easter coincided in 2001. They differed in 2002.
+        for date in ("2001-04-13", "2001-04-16", "2002-03-29", "2002-04-01"):
+            assert not cal.is_session(date)

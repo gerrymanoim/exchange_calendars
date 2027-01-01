@@ -18,7 +18,8 @@ from itertools import chain
 from zoneinfo import ZoneInfo
 
 import pandas as pd
-from pandas.tseries.holiday import EasterMonday, GoodFriday, Holiday
+from pandas.tseries.holiday import Easter, Holiday
+from pandas.tseries.offsets import Day
 
 from .common_holidays import (
     assumption_day,
@@ -45,6 +46,25 @@ NationalHoliday1 = Holiday(
     "Independence Day",
     month=3,
     day=25,
+)
+
+# Western Good Friday and Easter Monday are observed from 2001 onwards.
+# Historical daily price data reported in issue #615 show regular trading
+# on Western Good Friday and Easter Monday through 2000.
+GoodFriday = Holiday(
+    "Good Friday",
+    month=1,
+    day=1,
+    offset=[Easter(), Day(-2)],
+    start_date=pd.Timestamp("2001-01-01"),
+)
+
+EasterMonday = Holiday(
+    "Easter Monday",
+    month=1,
+    day=1,
+    offset=[Easter(), Day(1)],
+    start_date=pd.Timestamp("2001-01-01"),
 )
 
 OrthodoxGoodFriday = orthodox_good_friday()
@@ -87,8 +107,8 @@ class ASEXExchangeCalendar(ExchangeCalendar):
     - Epiphany (Jan 6)
     - Orthodox Ash Monday (48 days before Orthodox Easter Sunday)
     - National Holiday (Mar 25)
-    - Good Friday
-    - Easter Monday
+    - Good Friday (from 2001)
+    - Easter Monday (from 2001)
     - Orthodox Good Friday
     - Orthodox Easter Monday
     - Labour Day (May 1)
