@@ -4009,6 +4009,30 @@ class ExchangeCalendarTestBase:
                 tst_intervals_index("left", overlaps)
                 tst_intervals_index("right", overlaps)
 
+    def test_trading_index_session_bounds_all_sides(self, calendars, one_minute):
+        cal_left = calendars["left"]
+        first_open = cal_left.first_session_open
+        last_close = cal_left.last_session_close
+        first_end = cal_left.session_close(cal_left.first_session)
+        last_start = cal_left.session_open(cal_left.last_session)
+
+        expected_start = cal_left.trading_index(first_open, first_end, "1h", force=True)
+        expected_end = cal_left.trading_index(last_start, last_close, "1h", force=True)
+
+        for cal in calendars.values():
+            pd.testing.assert_index_equal(
+                cal.trading_index(first_open, first_end, "1h", force=True),
+                expected_start,
+            )
+            pd.testing.assert_index_equal(
+                cal.trading_index(last_start, last_close, "1h", force=True),
+                expected_end,
+            )
+            with pytest.raises(errors.MinuteOutOfBounds):
+                cal.trading_index(first_open - one_minute, first_end, "1h", force=True)
+            with pytest.raises(errors.MinuteOutOfBounds):
+                cal.trading_index(last_start, last_close + one_minute, "1h", force=True)
+
     def test_deprecated(self, default_calendar_with_answers):
         """Test currently deprecated properties/methods raise FutureWarning."""
         cal, ans = default_calendar_with_answers

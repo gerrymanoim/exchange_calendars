@@ -284,8 +284,6 @@ def test_parse_date_or_minute_oob(
     param_name,
     date_too_early,
     date_too_late,
-    minute_too_early,
-    minute_too_late,
 ):
     """Tests `parse_date_or_minute` for out-of-bounds input.
 
@@ -297,18 +295,18 @@ def test_parse_date_or_minute_oob(
         return m.parse_date_or_minute(ts, param_name, calendar)
 
     # Verify raises errors for out-of-bounds ts
-    first_min = calendar.first_minute
-    last_min = calendar.last_minute
+    first_open = calendar.first_session_open
+    last_close = calendar.last_session_close
     first_date = calendar.first_session
     last_date = calendar.last_session
-    # verify returns at calendar's minute bounds
-    assert f(first_min) == (first_min, True)
-    assert f(last_min) == (last_min, True)
-    # verify raises error other side of calendar's minute bounds
+    # verify returns at calendar's session open and close bounds
+    assert f(first_open) == (first_open, True)
+    assert f(last_close) == (last_close, True)
+    # verify raises error other side of calendar's session open and close bounds
     with pytest.raises(errors.MinuteOutOfBounds):
-        f(minute_too_early)
+        f(first_open - ONE_MINUTE)
     with pytest.raises(errors.MinuteOutOfBounds):
-        f(minute_too_late)
+        f(last_close + ONE_MINUTE)
     # verify returns at calendar's session bounds
     assert f(first_date) == (first_date, False)
     assert f(last_date) == (last_date, False)
@@ -317,6 +315,65 @@ def test_parse_date_or_minute_oob(
         f(date_too_early)
     with pytest.raises(errors.DateOutOfBounds):
         f(date_too_late)
+
+
+def test_parse_date_or_minute_subminute_midnight_rounding(param_name):
+    cal_left = calendar_utils.XHKGExchangeCalendar(
+        start="2022-01-01", end="2022-01-10", side="left"
+    )
+    assert m.parse_date_or_minute("2022-01-04 00:00:30", param_name, cal_left) == (
+        pd.Timestamp("2022-01-04 00:00:00", tz=UTC),
+        True,
+    )
+    assert m.parse_date_or_minute(
+        "2022-01-04 00:00:00.000001", param_name, cal_left
+    ) == (
+        pd.Timestamp("2022-01-04 00:00:00", tz=UTC),
+        True,
+    )
+    with pytest.raises(errors.MinuteOutOfBounds):
+        m.parse_date_or_minute("2022-01-03 00:00:30", param_name, cal_left)
+
+    cal_right = calendar_utils.XHKGExchangeCalendar(
+        start="2022-01-01", end="2022-01-10", side="right"
+    )
+    assert m.parse_date_or_minute("2022-01-03 23:59:30", param_name, cal_right) == (
+        pd.Timestamp("2022-01-04 00:00:00", tz=UTC),
+        True,
+    )
+    with pytest.raises(errors.MinuteOutOfBounds):
+        m.parse_date_or_minute("2022-01-03 00:00:30", param_name, cal_right)
+
+    for side in ("both", "neither"):
+        cal = calendar_utils.XHKGExchangeCalendar(
+            start="2022-01-01", end="2022-01-10", side=side
+        )
+        with pytest.raises(
+            ValueError,
+            match=re.escape(
+                "`timestamp` cannot have a non-zero second (or more accurate)"
+                f" component for `side` '{side}'."
+            ),
+        ):
+            m.parse_date_or_minute("2022-01-04 00:00:30", param_name, cal)
+
+
+def test_parse_date_or_minute_bounds_independent_of_side(sides, param_name):
+    cal = calendar_utils.XHKGExchangeCalendar(
+        start="2022-01-01", end="2022-01-10", side=sides
+    )
+    assert m.parse_date_or_minute(cal.first_session_open, param_name, cal) == (
+        cal.first_session_open,
+        True,
+    )
+    assert m.parse_date_or_minute(cal.last_session_close, param_name, cal) == (
+        cal.last_session_close,
+        True,
+    )
+    with pytest.raises(errors.MinuteOutOfBounds):
+        m.parse_date_or_minute(cal.first_session_open - ONE_MINUTE, param_name, cal)
+    with pytest.raises(errors.MinuteOutOfBounds):
+        m.parse_date_or_minute(cal.last_session_close + ONE_MINUTE, param_name, cal)
 
 
 def test_parse_date(date_mult, param_name):
@@ -1882,3 +1939,51 @@ class TestTradingIndex:
                 ValueError, match=re.escape("`align_pm`" + error_msg_end)
             ):
                 cal.trading_index(start, end, "1h", align="5min", align_pm=value)
+
+    def test_start_end_session_bounds_all_sides(self):
+        cals = {
+            side: calendar_utils.XHKGExchangeCalendar(
+                start="2022-01-01", end="2022-01-10", side=side
+            )
+            for side in ("left", "right", "both", "neither")
+        }
+        first_open = cals["left"].first_session_open
+        last_close = cals["left"].last_session_close
+
+        expected_intervals = cals["left"].trading_index(first_open, last_close, "1h")
+        expected_left = cals["left"].trading_index(
+            first_open, first_open, "1h", intervals=False, closed="left"
+        )
+        expected_right = cals["left"].trading_index(
+            last_close,
+            last_close,
+            "1h",
+            intervals=False,
+            closed="right",
+            force_close=True,
+        )
+        assert list(expected_left) == [first_open]
+        assert list(expected_right) == [last_close]
+
+        for cal in cals.values():
+            assert_index_equal(
+                cal.trading_index(first_open, last_close, "1h"),
+                expected_intervals,
+            )
+            assert_index_equal(
+                cal.trading_index(
+                    first_open, first_open, "1h", intervals=False, closed="left"
+                ),
+                expected_left,
+            )
+            assert_index_equal(
+                cal.trading_index(
+                    last_close,
+                    last_close,
+                    "1h",
+                    intervals=False,
+                    closed="right",
+                    force_close=True,
+                ),
+                expected_right,
+            )
