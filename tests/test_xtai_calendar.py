@@ -100,3 +100,34 @@ class TestXTAICalendar(ExchangeCalendarTestBase):
             "2027-02-03",  # No trading
             "2027-04-06",  # Children's Day, observed after Tomb Sweeping Day
         ]
+
+    def test_saturday_sessions(self, calendar_cls):
+        # The comparison is of every Saturday session. It therefore also verifies that
+        # all other Saturdays are closed, including every Saturday from 2019.
+        sessions = calendar_cls(start="2001-01-01", end="2026-12-31").sessions
+        saturdays = sessions[sessions.day_of_week == 5]
+        assert list(saturdays.strftime("%Y-%m-%d")) == [
+            "2006-10-14",
+            "2007-03-03",
+            "2007-04-14",
+            "2007-06-23",
+            "2007-09-29",
+            "2009-01-10",
+            "2009-01-17",
+            "2009-06-06",
+            "2010-02-06",
+            "2012-02-04",
+            "2012-03-03",
+            "2012-12-22",
+            "2013-02-23",
+            "2013-09-14",
+            "2014-12-27",
+            "2016-01-30",
+            "2016-06-04",
+            "2016-09-10",
+            "2017-02-18",
+            "2017-06-03",
+            "2017-09-30",
+            "2018-03-31",
+            "2018-12-22",
+        ]
