@@ -86,6 +86,7 @@ class XBELExchangeCalendar(ExchangeCalendar):
     @property
     def adhoc_holidays(self):
         # Latest calendar: https://www.belex.rs/eng/trzista_i_hartije/kalendar
+        #                  https://www.bgdx.rs/eng/trzista_i_hartije/kalendar
         # Historical calendars: https://www.belex.rs/eng/search_c/calendar
         # Exchange calendar 2025: https://www.belex.rs/data/2024/12/00140175_E.pdf
         # Exchange calendar 2024: https://www.belex.rs/data/2023/12/00135552_E.pdf
@@ -93,6 +94,20 @@ class XBELExchangeCalendar(ExchangeCalendar):
         # Exchange calendar 2022: https://www.belex.rs/data/2021/11/00124168_E.pdf
         # Exchange calendar 2021: https://www.belex.rs/data/2020/10/00117713_E.pdf
         misc_adhoc_holidays = [
+            pd.Timestamp(
+                "2027-12-31"
+            ),  # Trading system maintenance, statistics and data migration
+            pd.Timestamp(
+                "2027-05-04"
+            ),  # Labour Day observed after Orthodox Easter Monday
+            pd.Timestamp("2027-01-06"),  # Christmas, second day off besides 7 January
+            pd.Timestamp(
+                "2027-01-04"
+            ),  # Preparation of data and system settings for regular annual maintenance
+            pd.Timestamp(
+                "2026-12-31"
+            ),  # Trading system maintenance, statistics and data migration
+            pd.Timestamp("2026-01-06"),  # Security improvement of the trading platform
             pd.Timestamp(
                 "2025-12-31"
             ),  # Trading system maintenance, statistics and data migration
