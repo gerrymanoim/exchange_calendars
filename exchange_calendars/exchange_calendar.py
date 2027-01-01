@@ -354,6 +354,8 @@ class ExchangeCalendar(ABC):
             self.close_offset,
         )
 
+        standard_opens, standard_closes = self._opens, self._closes
+
         # Apply any special offsets first
         self.apply_special_offsets(_all_days, start, end)
 
@@ -364,12 +366,15 @@ class ExchangeCalendar(ABC):
         # Adjust for special opens and closes.
         self._opens = _adjust_special_dates(_all_days, self._opens, _special_opens)
         self._closes = _adjust_special_dates(_all_days, self._closes, _special_closes)
-        self._break_starts = _remove_breaks_for_special_dates(
-            _all_days, self._break_starts, _special_closes
-        )
-        self._break_ends = _remove_breaks_for_special_dates(
-            _all_days, self._break_ends, _special_closes
-        )
+        # A session has no break if it opens at or after the time that its break would
+        # otherwise start, or if it closes at or before the time that its break would
+        # otherwise end.
+        if self._break_starts is not None and self._break_ends is not None:
+            no_break = (self._opens >= self._break_starts) | (
+                self._closes <= self._break_ends
+            )
+            self._break_starts = self._break_starts.where(~no_break)
+            self._break_ends = self._break_ends.where(~no_break)
 
         break_starts = (
             self._break_starts
@@ -419,15 +424,11 @@ class ExchangeCalendar(ABC):
 
         _check_breaks_match(self.break_starts_nanos, self.break_ends_nanos)
 
-        # NOTE If / when min pandas bumps to 2.0 can reduce all the following to just
-        # the content of the if clause. (`as_unit`` introduced in pandas 2.0).
-        # NB pre v3.0 pandas infers resolution here as "ns", not so in v3.
-        if pd.__version__ >= "3.0.0":
-            self._late_opens = _special_opens.index.as_unit("ns")
-            self._early_closes = _special_closes.index.as_unit("ns")
-        else:
-            self._late_opens = _special_opens.index
-            self._early_closes = _special_closes.index
+        sessions = pd.DatetimeIndex(self.schedule.index, freq=None)
+        self._early_opens = sessions[self._opens < standard_opens]
+        self._late_opens = sessions[self._opens > standard_opens]
+        self._early_closes = sessions[self._closes < standard_closes]
+        self._late_closes = sessions[self._closes > standard_closes]
 
     # --------------- Calendar definition methods/properties --------------
     # Methods and properties in this section should be overridden or
@@ -668,18 +669,24 @@ class ExchangeCalendar(ABC):
     def special_opens(self) -> list[tuple[datetime.time, HolidayCalendar | int]]:
         """Regular non-standard open times.
 
-        Example of what would be defined as a special open:
+        Examples of what would be defined as a special open:
             "EVERY YEAR on national lie-in day the exchange opens
             at 13:00 rather than the standard 09:00".
 
             "Every Monday the exchange opens late, at 10:30 rather than
             the standard 09:00".
 
+            "Every Friday the exchange opens early, at 08:00 rather than
+            the standard 09:00".
+
         Returns
         -------
         list[tuple[datetime.time, HolidayCalendar | int]]:
             list of tuples each describing a regular non-standard open:
-                [0] datetime.time: regular non-standard open time.
+                [0] datetime.time: regular non-standard open time. The time
+                is always interpreted as a time on the session's own date,
+                even if `open_offset` is not 0. A session cannot be
+                assigned a special open that falls on any other date.
 
                 [1] Describes dates with regular non-standard open time
                 as [0]. As either:
@@ -713,7 +720,10 @@ class ExchangeCalendar(ABC):
         -------
         list[tuple[datetime.time, pd.DatetimeIndex]]:
             List of tuples each describing an adhoc non-standard open time:
-                [0] datetime.time: non-standard open time.
+                [0] datetime.time: non-standard open time. The time is
+                always interpreted as a time on the session's own date,
+                even if `open_offset` is not 0. A session cannot be
+                assigned a special open that falls on any other date.
 
                 [1] pd.DatetimeIndex: date or dates corresponding with the
                 non-standard open time. (Must be timezone-naive.)
@@ -731,11 +741,17 @@ class ExchangeCalendar(ABC):
             "Every Friday the exchange closes early, at 14:00 rather than
             the standard 17:00".
 
+            "Every Monday the exchange closes late, at 18:00 rather than
+            the standard 17:00".
+
         Returns
         -------
         list[tuple[datetime.time, HolidayCalendar | int]]:
             list of tuples each describing a regular non-standard close:
-                [0] datetime.time: regular non-standard close time.
+                [0] datetime.time: regular non-standard close time. The
+                time is always interpreted as a time on the session's own
+                date, even if `close_offset` is not 0. A session cannot be
+                assigned a special close that falls on any other date.
 
                 [1] Describes dates with regular non-standard close time
                 as [0]. As either:
@@ -761,16 +777,22 @@ class ExchangeCalendar(ABC):
         Defines non-standard close times that cannot be otherwise codified
         within `special_closes`.
 
-        Example of an event to define as an adhoc special close:
-            "On 2022-02-19 due to a typhoon the exchange closed at 12:00,
+        Examples of events to define as an adhoc special close:
+            "On 2022-02-18 due to a typhoon the exchange closed at 12:00,
             rather than the standard 16:00".
+
+            "On 2022-10-24 the exchange held only an evening session, which
+            closed at 19:15 rather than the standard 16:00".
 
         Returns
         -------
         list[tuple[datetime.time, pd.DatetimeIndex]]:
             List of tuples each describing an adhoc non-standard close
             time:
-                [0] datetime.time: non-standard close time.
+                [0] datetime.time: non-standard close time. The time is
+                always interpreted as a time on the session's own date,
+                even if `close_offset` is not 0. A session cannot be
+                assigned a special close that falls on any other date.
 
                 [1] pd.DatetimeIndex: date or dates corresponding with the
                 non-standard close time. (Must be timezone-naive.)
@@ -797,10 +819,6 @@ class ExchangeCalendar(ABC):
 
         end
             Date through which special offsets to be applied.
-
-        Notes
-        -----
-        Incorporated to provide hook to `exchange_calendar_xkrx`.
         """
         return
 
@@ -1071,20 +1089,40 @@ class ExchangeCalendar(ABC):
         )
 
     @property
-    def late_opens(self) -> pd.DatetimeIndex:
-        """Sessions that open later than the prevailing normal open.
+    def early_opens(self) -> pd.DatetimeIndex:
+        """Sessions that open earlier than the prevailing standard open.
 
-        NB. Prevailing normal open as defined by `open_times`.
+        NB. Prevailing standard open as defined by `open_times` and
+        `open_offset`.
+        """
+        return self._early_opens
+
+    @property
+    def late_opens(self) -> pd.DatetimeIndex:
+        """Sessions that open later than the prevailing standard open.
+
+        NB. Prevailing standard open as defined by `open_times` and
+        `open_offset`.
         """
         return self._late_opens
 
     @property
     def early_closes(self) -> pd.DatetimeIndex:
-        """Sessions that close earlier than the prevailing normal close.
+        """Sessions that close earlier than the prevailing standard close.
 
-        NB. Prevailing normal close as defined by `close_times`.
+        NB. Prevailing standard close as defined by `close_times` and
+        `close_offset`.
         """
         return self._early_closes
+
+    @property
+    def late_closes(self) -> pd.DatetimeIndex:
+        """Sessions that close later than the prevailing standard close.
+
+        NB. Prevailing standard close as defined by `close_times` and
+        `close_offset`.
+        """
+        return self._late_closes
 
     # Methods that interrogate a given session.
 
@@ -3064,48 +3102,4 @@ def _adjust_special_dates(
 
     srs = standard_times.to_series()
     srs.iloc[indexer] = special_times
-    return pd.DatetimeIndex(srs)
-
-
-def _remove_breaks_for_special_dates(
-    session_labels: pd.DatetimeIndex,
-    standard_break_times: pd.DatetimeIndex | None,
-    special_times: pd.Series,
-) -> pd.DatetimeIndex | None:
-    """Remove standard break times for sessions with special times."
-
-    Replaces standard break times with NaT for sessions with speical
-    times. Anticipated that `special_times` will be special times for
-    'opens' or 'closes'.
-
-    `session_labels` required for alignment.
-    """
-    # Short circuit when we have no breaks
-    if standard_break_times is None:
-        return None
-
-    # Short circuit when nothing to apply.
-    if special_times.empty:
-        return standard_break_times
-
-    len_m, len_oc = len(session_labels), len(standard_break_times)
-    if len_m != len_oc:
-        raise ValueError(
-            "Found misaligned dates while building calendar.\n"
-            "Expected session_labels to be the same length as break_starts,\n"
-            f"but len(session_labels)={len_m}, len(break_start_or_end)={len_oc}"
-        )
-
-    # Find the array indices corresponding to each special date.
-    indexer = session_labels.get_indexer(special_times.index)
-
-    # -1 indicates that no corresponding entry was found.  If any -1s are
-    # present, then we have special dates that doesn't correspond to any
-    # trading day.
-    if -1 in indexer:
-        bad_dates = list(special_times[indexer == -1])
-        raise ValueError(f"Special dates {bad_dates} are not trading days.")
-
-    srs = standard_break_times.to_series()
-    srs.iloc[indexer] = np.nan
     return pd.DatetimeIndex(srs)
