@@ -2244,6 +2244,10 @@ class ExchangeCalendar(ABC):
         # Find the indices of the previous first session minute and the next
         # last session minute for each minute.
         utc_minutes = minutes if minutes.tz is None else minutes.tz_convert(None)
+        # The index's unit is the caller's choice, the calendar's is nanoseconds.
+        # `as_unit` was introduced in pandas 2.0, before which the unit is always ns.
+        if hasattr(utc_minutes, "as_unit"):
+            utc_minutes = utc_minutes.as_unit("ns")
         index_nanos = utc_minutes.to_numpy().astype(np.int64)
         first_min_nanos = self.first_minutes_nanos
         last_min_nanos = self.last_minutes_nanos
@@ -2260,16 +2264,20 @@ class ExchangeCalendar(ABC):
             example = minutes[bad_ix]
 
             prev_session_idx = prev_first_mins_idxs[bad_ix]
-            prev_first_min = pd.Timestamp(first_min_nanos[prev_session_idx], tz=UTC)
-            prev_last_min = pd.Timestamp(last_min_nanos[prev_session_idx], tz=UTC)
-            next_first_min = pd.Timestamp(first_min_nanos[prev_session_idx + 1], tz=UTC)
-            next_last_min = pd.Timestamp(last_min_nanos[prev_session_idx + 1], tz=UTC)
+
+            def session_bounds(idx: int) -> str:
+                # There is no session before the first, or after the last.
+                if not 0 <= idx < len(first_min_nanos):
+                    return "None"
+                first_min = pd.Timestamp(first_min_nanos[idx], tz=UTC)
+                last_min = pd.Timestamp(last_min_nanos[idx], tz=UTC)
+                return f"{first_min} -> {last_min}"
 
             raise ValueError(
                 f"{mismatches.sum()} non-trading minutes in"
                 f" minutes_to_sessions:\nFirst Bad Minute: {example}\n"
-                f"Previous Session: {prev_first_min} -> {prev_last_min}\n"
-                f"Next Session: {next_first_min} -> {next_last_min}"
+                f"Previous Session: {session_bounds(prev_session_idx)}\n"
+                f"Next Session: {session_bounds(prev_session_idx + 1)}"
             )
 
         return self.schedule.index[prev_first_mins_idxs]
