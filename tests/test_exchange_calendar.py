@@ -45,6 +45,188 @@ class FakeCalendar(ExchangeCalendar):
     close_times = ((None, time(11, 49)),)
 
 
+class SpecialTimesCalendar(ExchangeCalendar):
+    """Calendar with special times either side of the standard times."""
+
+    name = "SPECIAL"
+    tz = ZoneInfo("Asia/Hong_Kong")
+    open_times = ((None, time(9, 30)), (pd.Timestamp("2024-01-15"), time(9)))
+    close_times = ((None, time(16)), (pd.Timestamp("2024-01-15"), time(17)))
+
+    # Each of 09:15 and 16:30 is applied either side of the change in standard times.
+    special_opens = [(time(10), 2)]  # Wednesdays
+    special_opens_adhoc = [
+        (time(9, 15), pd.DatetimeIndex(["2024-01-09", "2024-01-16"])),
+        (time(18), pd.DatetimeIndex(["2024-01-12"])),
+        (time(9), pd.DatetimeIndex(["2024-01-19"])),  # the standard time
+    ]
+    special_closes = [(time(17, 30), 3)]  # Thursdays
+    special_closes_adhoc = [
+        (time(16, 30), pd.DatetimeIndex(["2024-01-09", "2024-01-16"])),
+        (time(19), pd.DatetimeIndex(["2024-01-12"])),
+        (time(17), pd.DatetimeIndex(["2024-01-19"])),  # the standard time
+    ]
+
+    def apply_special_offsets(self, sessions, start, end):  # noqa: ARG002
+        """Shift the whole of session 2024-01-22 by an hour."""
+        delta = np.where(sessions == pd.Timestamp("2024-01-22"), 1, 0)
+        delta = pd.to_timedelta(delta, unit="h")
+        self._opens += delta
+        self._closes += delta
+
+
+class TestSpecialTimes:
+    """Tests for special times."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def cal(cls) -> abc.Iterator[ExchangeCalendar]:
+        yield SpecialTimesCalendar("2024-01-08", "2024-01-23")
+
+    @pytest.mark.parametrize(
+        "name, expected",
+        [
+            ("early_opens", ["2024-01-09"]),  # Tue: opens 09:15 (standard 09:30)
+            (
+                "late_opens",
+                [
+                    "2024-01-10",  # Wed: opens 10:00 (standard 09:30)
+                    "2024-01-12",  # Fri: opens 18:00 (standard 09:30)
+                    "2024-01-16",  # Tue: opens 09:15 (standard 09:00)
+                    "2024-01-17",  # Wed: opens 10:00 (standard 09:00)
+                    "2024-01-22",  # Mon: opens 10:00 (standard 09:00)
+                ],
+            ),
+            ("early_closes", ["2024-01-16"]),  # Tue: closes 16:30 (standard 17:00)
+            (
+                "late_closes",
+                [
+                    "2024-01-09",  # Tue: closes 16:30 (standard 16:00)
+                    "2024-01-11",  # Thu: closes 17:30 (standard 16:00)
+                    "2024-01-12",  # Fri: closes 19:00 (standard 16:00)
+                    "2024-01-18",  # Thu: closes 17:30 (standard 17:00)
+                    "2024-01-22",  # Mon: closes 18:00 (standard 17:00)
+                ],
+            ),
+        ],
+    )
+    def test_sessions(self, cal, name, expected):
+        expected = pd.DatetimeIndex(expected, dtype="datetime64[ns]")
+        tm.assert_index_equal(getattr(cal, name), expected)
+
+    def test_sessions_open_offset(self):
+        """Verify a special open if the standard open is on the previous day.
+
+        The special open is later than the standard open, although its time of
+        day is earlier.
+        """
+
+        class OpenOffsetCalendar(ExchangeCalendar):
+            name = "OPEN_OFFSET"
+            tz = ZoneInfo("America/Chicago")
+            open_times = ((None, time(17)),)
+            close_times = ((None, time(16)),)
+            open_offset = -1
+            special_opens_adhoc = [(time(8), pd.DatetimeIndex(["2024-01-09"]))]
+
+        cal = OpenOffsetCalendar("2024-01-08", "2024-01-12")
+        assert cal.early_opens.empty
+        assert cal.late_opens.tolist() == [pd.Timestamp("2024-01-09")]
+
+    def test_sessions_close_offset(self):
+        """Verify a special close if the standard close is on the next day.
+
+        The special close is earlier than the standard close, although its time
+        of day is later.
+        """
+
+        class CloseOffsetCalendar(ExchangeCalendar):
+            name = "CLOSE_OFFSET"
+            tz = ZoneInfo("America/Chicago")
+            open_times = ((None, time(9)),)
+            close_times = ((None, time(2)),)
+            close_offset = 1
+            special_closes_adhoc = [(time(12), pd.DatetimeIndex(["2024-01-10"]))]
+
+        cal = CloseOffsetCalendar("2024-01-08", "2024-01-12")
+        assert cal.early_closes.tolist() == [pd.Timestamp("2024-01-10")]
+        assert cal.late_closes.empty
+
+
+class TestSpecialTimesBreaks:
+    """Tests for the effect of special times on a session's break."""
+
+    SESSION = pd.Timestamp("2024-01-10")  # session with special times
+
+    @pytest.fixture
+    def get_calendar(self) -> abc.Iterator[abc.Callable[..., ExchangeCalendar]]:
+        """Function to create a calendar with special times on `SESSION`.
+
+        The standard times are 09:00 to 16:00 with a break from 12:00 to
+        13:00.
+        """
+
+        def func(
+            open_: time | None = None,
+            close: time | None = None,
+        ) -> ExchangeCalendar:
+            dates = pd.DatetimeIndex([self.SESSION])
+
+            class BreakCalendar(ExchangeCalendar):
+                name = "BREAK"
+                tz = ZoneInfo("UTC")
+                open_times = ((None, time(9)),)
+                break_start_times = ((None, time(12)),)
+                break_end_times = ((None, time(13)),)
+                close_times = ((None, time(16)),)
+                special_opens_adhoc = [] if open_ is None else [(open_, dates)]
+                special_closes_adhoc = [] if close is None else [(close, dates)]
+
+            return BreakCalendar("2024-01-08", "2024-01-12")
+
+        yield func
+
+    @pytest.mark.parametrize(
+        "open_, close, keeps_break",
+        [
+            # special open only
+            (time(8), None, True),
+            (time(11, 59), None, True),
+            (time(12), None, False),  # as break start
+            (time(12, 30), None, False),
+            (time(13), None, False),  # as break end
+            (time(14), None, False),
+            # special close only
+            (None, time(11), False),
+            (None, time(12), False),  # as break start
+            (None, time(12, 30), False),
+            (None, time(13), False),  # as break end
+            (None, time(13, 1), True),
+            (None, time(17), True),
+            # special open and special close
+            (time(10), time(15), True),
+            (time(8), time(11), False),  # before the break
+            # open at break start and close after standard close
+            (time(12), time(19), False),
+        ],
+    )
+    def test_special_times(self, get_calendar, open_, close, keeps_break):
+        cal = get_calendar(open_, close)
+        # `SESSION` is the only session that can lose its break.
+        expected = cal.sessions if keeps_break else cal.sessions.drop(self.SESSION)
+        for times, hour in ((cal.break_starts, 12), (cal.break_ends, 13)):
+            times = times.dropna()  # noqa: PLW2901
+            assert_index_equal(times.index, expected, check_freq=False)
+            assert (times == expected.tz_localize(UTC) + pd.Timedelta(hour, "h")).all()
+
+        # Verify that the trading minutes exclude only the minutes of any break.
+        open_dt, close_dt = cal.session_open_close(self.SESSION)
+        minutes = pd.date_range(open_dt, close_dt, freq="min", inclusive="left")
+        if keeps_break:
+            minutes = minutes[minutes.hour != 12]
+        assert_index_equal(cal.session_minutes(self.SESSION), minutes, check_freq=False)
+
+
 class TestCalendarRegistration:
     @pytest.fixture
     def dispatcher(self) -> abc.Iterator[ExchangeCalendarDispatcher]:
@@ -197,6 +379,34 @@ def get_csv(name: str) -> pd.DataFrame:
     if pd.__version__ >= "3.0.0":
         df.index = df.index.as_unit("ns")
     return df
+
+
+def get_standard_times(
+    sessions: pd.DatetimeIndex,
+    times: abc.Sequence[tuple[pd.Timestamp | None, time]],
+    offset: int,
+    tz: ZoneInfo,
+) -> pd.DatetimeIndex:
+    """Return the standard open or close time of each session, as UTC.
+
+    Parameters
+    ----------
+    sessions
+        Sessions for which to return the standard time.
+    times
+        Standard times, as `ExchangeCalendar.open_times`.
+    offset
+        Day offset of standard times, as `ExchangeCalendar.open_offset`.
+    tz
+        Timezone of `times`.
+    """
+    # Each time overwrites the earlier times from the date on which it takes effect.
+    deltas = np.empty(len(sessions), dtype="timedelta64[ns]")
+    for date_from, time_ in times:
+        i = 0 if date_from is None else sessions.searchsorted(date_from)
+        td = pd.Timedelta(hours=time_.hour, minutes=time_.minute)
+        deltas[i:] = (td + pd.Timedelta(offset, "D")).to_timedelta64()
+    return (sessions + deltas).tz_localize(tz).tz_convert(UTC)
 
 
 class Answers:
@@ -2029,8 +2239,10 @@ class ExchangeCalendarTestBase:
             "valid_overrides",
             "non_valid_overrides",
             "daylight_savings_dates",
+            "early_opens",
             "late_opens",
             "early_closes",
+            "late_closes",
         ]:
             if fixture in cls.__dict__:
                 raise RuntimeError(f"fixture '{fixture}' should not be overridden!")
@@ -2202,83 +2414,103 @@ class ExchangeCalendarTestBase:
 
     @pytest.fixture(scope="class")
     @classmethod
+    def early_opens(
+        cls, default_calendar_with_answers
+    ) -> abc.Iterator[pd.DatetimeIndex]:
+        """Calendar sessions with an early open.
+
+        Evaluated as those sessions that, according to the answers, open
+        earlier than the prevailing open time as defined by
+        `default_calendar.open_times`.
+
+        Notes
+        -----
+        NB Any test that employs this fixture ASSUMES the accuracy of the
+        following calendar properties:
+            `open_times`
+            `open_offset`
+            `tz`
+        """
+        cal, ans = default_calendar_with_answers
+        standard = get_standard_times(
+            ans.sessions, cal.open_times, cal.open_offset, cal.tz
+        )
+        yield ans.sessions[ans.opens < standard]
+
+    @pytest.fixture(scope="class")
+    @classmethod
     def late_opens(
         cls, default_calendar_with_answers
     ) -> abc.Iterator[pd.DatetimeIndex]:
         """Calendar sessions with a late open.
 
-        Late opens evaluated as those that are later than the prevailing
-        open time as defined by `default_calendar.open_times`.
+        Evaluated as those sessions that, according to the answers, open
+        later than the prevailing open time as defined by
+        `default_calendar.open_times`.
 
         Notes
         -----
-        NB Any test that employs this fixture ASSUMES the accuarcy of the
+        NB Any test that employs this fixture ASSUMES the accuracy of the
         following calendar properties:
             `open_times`
+            `open_offset`
             `tz`
         """
         cal, ans = default_calendar_with_answers
-
-        d = dict(cal.open_times)
-        d[pd.Timestamp.min] = d.pop(None)
-        s = pd.Series(d).sort_index(ascending=False)
-
-        date_to = pd.Timestamp.max
-        dtis: list[pd.DatetimeIndex] = []
-        # For each period over which a distinct open time prevails...
-        for date_from, time_ in s.items():
-            opens = ans.opens[date_from:date_to]
-            sessions = opens.index
-            td = pd.Timedelta(hours=time_.hour, minutes=time_.minute)
-            # Evaluate session opens as if were all normal open time.
-            normal_opens = sessions + pd.Timedelta(cal.open_offset, "D") + td
-            normal_opens_utc = normal_opens.tz_localize(cal.tz).tz_convert(UTC)
-            # Append those sessions with opens (according to answers) later than
-            # what would be normal.
-            dtis.append(sessions[opens > normal_opens_utc])
-            if date_from != pd.Timestamp.min:
-                date_to = date_from - pd.Timedelta(1, "D")
-
-        late_opens = pandas_utils.indexes_union(dtis)
-        yield late_opens
+        standard = get_standard_times(
+            ans.sessions, cal.open_times, cal.open_offset, cal.tz
+        )
+        yield ans.sessions[ans.opens > standard]
 
     @pytest.fixture(scope="class")
     @classmethod
     def early_closes(
         cls, default_calendar_with_answers
     ) -> abc.Iterator[pd.DatetimeIndex]:
-        """Calendar sessions with a late open.
+        """Calendar sessions with an early close.
 
-        Early closes evaluated as those that are earlier than the
-        prevailing close time as defined by `default_calendar.close_times`.
+        Evaluated as those sessions that, according to the answers, close
+        earlier than the prevailing close time as defined by
+        `default_calendar.close_times`.
 
         Notes
         -----
-        NB Any test that employs this fixture ASSUMES the accuarcy of the
+        NB Any test that employs this fixture ASSUMES the accuracy of the
         following calendar properties:
             `close_times`
+            `close_offset`
             `tz`
         """
         cal, ans = default_calendar_with_answers
+        standard = get_standard_times(
+            ans.sessions, cal.close_times, cal.close_offset, cal.tz
+        )
+        yield ans.sessions[ans.closes < standard]
 
-        d = dict(cal.close_times)
-        d[pd.Timestamp.min] = d.pop(None)
-        s = pd.Series(d).sort_index(ascending=False)
+    @pytest.fixture(scope="class")
+    @classmethod
+    def late_closes(
+        cls, default_calendar_with_answers
+    ) -> abc.Iterator[pd.DatetimeIndex]:
+        """Calendar sessions with a late close.
 
-        date_to = pd.Timestamp.max
-        dtis: list[pd.DatetimeIndex] = []
-        for date_from, time_ in s.items():
-            closes = ans.closes[date_from:date_to]  # index to tz-naive
-            sessions = closes.index
-            td = pd.Timedelta(hours=time_.hour, minutes=time_.minute)
-            normal_closes = sessions + pd.Timedelta(cal.close_offset, "D") + td
-            normal_closes_utc = normal_closes.tz_localize(cal.tz).tz_convert(UTC)
-            dtis.append(sessions[closes < normal_closes_utc])
-            if date_from != pd.Timestamp.min:
-                date_to = date_from - pd.Timedelta(1, "D")
+        Evaluated as those sessions that, according to the answers, close
+        later than the prevailing close time as defined by
+        `default_calendar.close_times`.
 
-        early_closes = pandas_utils.indexes_union(dtis)
-        yield early_closes
+        Notes
+        -----
+        NB Any test that employs this fixture ASSUMES the accuracy of the
+        following calendar properties:
+            `close_times`
+            `close_offset`
+            `tz`
+        """
+        cal, ans = default_calendar_with_answers
+        standard = get_standard_times(
+            ans.sessions, cal.close_times, cal.close_offset, cal.tz
+        )
+        yield ans.sessions[ans.closes > standard]
 
     # --- TESTS ---
 
@@ -2709,25 +2941,45 @@ class ExchangeCalendarTestBase:
                 expected_close = pd.Timestamp(date, tz=tz) + offset
                 assert close == expected_close
 
+    def test_early_opens(self, default_calendar, early_opens):
+        """Test early opens.
+
+        Notes
+        -----
+        TEST RELIES ON ACCURACY OF CALENDAR PROPERTIES `open_times`,
+        `open_offset` and `tz`. See `early_opens` fixture.
+        """
+        tm.assert_index_equal(early_opens, default_calendar.early_opens)
+
     def test_late_opens(self, default_calendar, late_opens):
         """Test late opens.
 
         Notes
         -----
-        TEST RELIES ON ACCURACY OF CALENDAR PROPERTIES `open_times` and
-        `tz`. See `late_opens` fixture.
+        TEST RELIES ON ACCURACY OF CALENDAR PROPERTIES `open_times`,
+        `open_offset` and `tz`. See `late_opens` fixture.
         """
-        tm.assert_index_equal(late_opens, default_calendar.late_opens.unique())
+        tm.assert_index_equal(late_opens, default_calendar.late_opens)
 
     def test_early_closes(self, default_calendar, early_closes):
         """Test early closes.
 
         Notes
         -----
-        TEST RELIES ON ACCURACY OF CALENDAR PROPERTIES `close_times` and
-        `tz`. See `early_closes` fixture.
+        TEST RELIES ON ACCURACY OF CALENDAR PROPERTIES `close_times`,
+        `close_offset` and `tz`. See `early_closes` fixture.
         """
-        tm.assert_index_equal(early_closes, default_calendar.early_closes.unique())
+        tm.assert_index_equal(early_closes, default_calendar.early_closes)
+
+    def test_late_closes(self, default_calendar, late_closes):
+        """Test late closes.
+
+        Notes
+        -----
+        TEST RELIES ON ACCURACY OF CALENDAR PROPERTIES `close_times`,
+        `close_offset` and `tz`. See `late_closes` fixture.
+        """
+        tm.assert_index_equal(late_closes, default_calendar.late_closes)
 
     # Tests for methods that interrogate a given session.
 
