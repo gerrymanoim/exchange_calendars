@@ -14,10 +14,7 @@ References for precomputed BSE/NSE holidays:
 Although NSE/BSE provides only current year's dates, Zerodha provides
 holidays since 2013.
 
-BSE's historical SENSEX data holds no value for the 1998 weekdays listed as
-holidays below. The data holds a value for 1 January of 1999, 2001 and 2004
-(hence those three dates are not listed):
-    https://www.bseindia.com/indices/IndexArchiveData.html
+SENSEX history: https://www.bseindia.com/indices/IndexArchiveData.html
 """
 
 precomputed_bse_holidays = pd.to_datetime(
