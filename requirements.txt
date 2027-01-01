@@ -10,13 +10,13 @@ numpy==2.4.6 ; python_full_version == '3.11.*'
     # via
     #   exchange-calendars
     #   pandas
-numpy==2.5.5 ; python_full_version >= '3.12'
+numpy==2.6.0 ; python_full_version >= '3.12'
     # via
     #   exchange-calendars
     #   pandas
 pandas==2.3.3 ; python_full_version < '3.11'
     # via exchange-calendars
-pandas==3.1.1 ; python_full_version >= '3.11'
+pandas==3.1.2 ; python_full_version >= '3.11'
     # via exchange-calendars
 pyluach==2.3.0
     # via exchange-calendars
