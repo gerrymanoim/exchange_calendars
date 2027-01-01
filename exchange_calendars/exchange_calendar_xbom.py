@@ -232,9 +232,7 @@ precomputed_bse_holidays = pd.to_datetime(
         "2013-10-16",
         "2013-11-03",
         "2013-11-04",
-        # The Muharram holiday was moved from 2013-11-14 to 2013-11-15.
-        # https://www.thehindubusinessline.com/markets/nse-bse-change-muharram-holiday-to-nov-15/article23109186.ece
-        "2013-11-15",
+        "2013-11-15",  # https://www.thehindubusinessline.com/markets/nse-bse-change-muharram-holiday-to-nov-15/article23109186.ece
         "2013-11-17",
         "2013-12-25",
         "2014-01-26",
