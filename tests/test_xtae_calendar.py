@@ -1,7 +1,13 @@
+import datetime
+
 import pandas as pd
 import pytest
 
-from exchange_calendars.exchange_calendar_xtae import XTAEExchangeCalendar
+from exchange_calendars.exchange_calendar_xtae import (
+    FridayFrom2026,
+    SundayUntil2026,
+    XTAEExchangeCalendar,
+)
 from .test_exchange_calendar import ExchangeCalendarTestBase
 
 
@@ -173,3 +179,84 @@ class TestXTAECalendarEarlyCloseSundaysBefore2026(ExchangeCalendarTestBase):
     @pytest.fixture
     def early_closes_weekdays_sample_time(self):
         yield pd.Timedelta(hours=15, minutes=40)
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        ("2025-12-20", "2026-01-20"),
+        (datetime.date(2025, 12, 20), datetime.date(2026, 1, 20)),
+        (datetime.datetime(2025, 12, 20), datetime.datetime(2026, 1, 20)),
+        (pd.Timestamp("2025-12-20"), "2026-01-20"),
+        ("2025-12-20", pd.Timestamp("2026-01-20")),
+    ],
+)
+def test_xtae_special_close_holiday_calendars_coerce_start_end(start, end):
+    expected_sundays = pd.date_range("2025-12-20", "2026-01-05", freq="W-SUN")
+    expected_fridays = pd.date_range("2026-01-05", "2026-01-20", freq="W-FRI")
+
+    pd.testing.assert_index_equal(
+        SundayUntil2026().holidays(start, end), expected_sundays
+    )
+    pd.testing.assert_index_equal(
+        FridayFrom2026().holidays(start, end), expected_fridays
+    )
+
+
+def test_xtae_special_close_holiday_calendars_none_bounds():
+    expected_sundays_from_dec = pd.date_range("2025-12-20", "2026-01-05", freq="W-SUN")
+    pd.testing.assert_index_equal(
+        SundayUntil2026().holidays(start="2025-12-20", end=None),
+        expected_sundays_from_dec,
+    )
+    pd.testing.assert_index_equal(
+        SundayUntil2026().holidays(start=None, end="1970-01-15"),
+        pd.date_range("1970-01-01", "1970-01-15", freq="W-SUN"),
+    )
+
+    expected_fridays_until_jan = pd.date_range("2026-01-05", "2026-01-20", freq="W-FRI")
+    pd.testing.assert_index_equal(
+        FridayFrom2026().holidays(start=None, end="2026-01-20"),
+        expected_fridays_until_jan,
+    )
+    pd.testing.assert_index_equal(
+        FridayFrom2026().holidays(start=datetime.date(2200, 12, 20), end=None),
+        pd.date_range("2200-12-20", "2200-12-31", freq="W-FRI"),
+    )
+
+
+def test_xtae_special_close_holiday_calendars_empty_ranges():
+    empty = pd.DatetimeIndex([])
+    pd.testing.assert_index_equal(
+        SundayUntil2026().holidays("2026-01-06", "2026-06-01"), empty
+    )
+    pd.testing.assert_index_equal(
+        SundayUntil2026().holidays(
+            datetime.date(2025, 6, 1), datetime.date(2025, 1, 1)
+        ),
+        empty,
+    )
+    pd.testing.assert_index_equal(
+        FridayFrom2026().holidays("2025-01-01", "2026-01-04"), empty
+    )
+    pd.testing.assert_index_equal(
+        FridayFrom2026().holidays(
+            datetime.date(2026, 6, 1), datetime.date(2026, 1, 10)
+        ),
+        empty,
+    )
+
+
+@pytest.mark.parametrize("calendar_cls", [SundayUntil2026, FridayFrom2026])
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        ("2025-01-01T00:00:00Z", "2026-06-01T00:00:00Z"),
+        (pd.Timestamp("2025-01-01", tz="UTC"), pd.Timestamp("2026-06-01", tz="UTC")),
+        (pd.Timestamp("2025-01-01", tz="UTC"), "2026-06-01"),
+        ("2025-01-01", pd.Timestamp("2026-06-01", tz="UTC")),
+    ],
+)
+def test_xtae_special_close_holiday_calendars_reject_tz_aware(calendar_cls, start, end):
+    with pytest.raises(TypeError):
+        calendar_cls().holidays(start, end)
