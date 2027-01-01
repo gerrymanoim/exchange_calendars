@@ -18,6 +18,7 @@ import pathlib
 import re
 import typing
 from typing import Literal
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -25,7 +26,7 @@ import pandas as pd
 import pandas.testing as tm
 import pytest
 
-from exchange_calendars import errors
+from exchange_calendars import errors, exchange_calendar as ec
 from exchange_calendars.calendar_helpers import UTC
 from exchange_calendars.calendar_utils import (
     ExchangeCalendarDispatcher,
@@ -43,6 +44,117 @@ class FakeCalendar(ExchangeCalendar):
     tz = "Asia/Ulaanbaatar"
     open_times = ((None, time(11, 13)),)
     close_times = ((None, time(11, 49)),)
+
+
+class FakeBreakCalendar(ExchangeCalendar):
+    name = "DMY_BRK"
+    tz = "UTC"
+    open_times = ((None, time(9, 0)),)
+    break_start_times = ((None, time(12, 0)),)
+    break_end_times = ((None, time(13, 0)),)
+    close_times = ((None, time(16, 0)),)
+
+
+class TestParseFalseForwarding:
+    @pytest.fixture
+    def cal(self) -> FakeBreakCalendar:
+        return FakeBreakCalendar(start="2020-01-01", end="2020-01-31")
+
+    def test_parse_false_does_not_invoke_parsers(self, cal: FakeBreakCalendar):
+        session = cal.sessions[5]
+        end_session = cal.sessions[7]
+        minute = cal.session_first_minute(session, _parse=False)
+
+        expected_open_close = cal.session_open_close(session)
+        expected_break_start_end = cal.session_break_start_end(session)
+        expected_has_break = cal.session_has_break(session)
+        expected_session_minutes = cal.session_minutes(session)
+        expected_minute_offset = cal.minute_offset(minute, 5)
+        expected_offset_fwd = cal.minute_offset_by_sessions(minute, 1)
+        expected_offset_bwd = cal.minute_offset_by_sessions(minute, -1)
+        expected_sessions_minutes = cal.sessions_minutes(session, end_session)
+
+        with (
+            patch.object(ec, "parse_session", wraps=ec.parse_session) as mock_ps,
+            patch.object(ec, "parse_timestamp", wraps=ec.parse_timestamp) as mock_pt,
+            patch.object(ec, "parse_date", wraps=ec.parse_date) as mock_pd,
+            patch.object(
+                ec, "parse_trading_minute", wraps=ec.parse_trading_minute
+            ) as mock_ptm,
+        ):
+            assert cal.session_open_close(session, _parse=False) == expected_open_close
+            assert (
+                cal.session_break_start_end(session, _parse=False)
+                == expected_break_start_end
+            )
+            assert cal.session_has_break(session, _parse=False) is expected_has_break
+            assert_index_equal(
+                cal.session_minutes(session, _parse=False), expected_session_minutes
+            )
+            assert cal.minute_offset(minute, 5, _parse=False) == expected_minute_offset
+            assert (
+                cal.minute_offset_by_sessions(minute, 1, _parse=False)
+                == expected_offset_fwd
+            )
+            assert (
+                cal.minute_offset_by_sessions(minute, -1, _parse=False)
+                == expected_offset_bwd
+            )
+            assert_index_equal(
+                cal.sessions_minutes(session, end_session, _parse=False),
+                expected_sessions_minutes,
+            )
+
+            assert mock_ps.call_count == 0
+            assert mock_pt.call_count == 0
+            assert mock_pd.call_count == 0
+            assert mock_ptm.call_count == 0
+
+    def test_parse_true_does_not_double_parse(self, cal: FakeBreakCalendar):
+        session = cal.sessions[5]
+        end_session = cal.sessions[7]
+        minute = cal.session_first_minute(session, _parse=False)
+
+        with (
+            patch.object(ec, "parse_session", wraps=ec.parse_session) as mock_ps,
+            patch.object(ec, "parse_timestamp", wraps=ec.parse_timestamp) as mock_pt,
+            patch.object(ec, "parse_date", wraps=ec.parse_date) as mock_pd,
+            patch.object(
+                ec, "parse_trading_minute", wraps=ec.parse_trading_minute
+            ) as mock_ptm,
+        ):
+            cal.session_open_close(session)
+            assert mock_ps.call_count == 1
+            assert mock_pt.call_count == 0
+
+            cal.session_break_start_end(session)
+            assert mock_ps.call_count == 2
+            assert mock_pt.call_count == 0
+
+            cal.session_has_break(session)
+            assert mock_ps.call_count == 3
+            assert mock_pt.call_count == 0
+
+            cal.session_minutes(session)
+            assert mock_ps.call_count == 4
+            assert mock_pt.call_count == 0
+
+            cal.minute_offset(minute, 5)
+            assert mock_ptm.call_count == 1
+            assert mock_pt.call_count == 0
+
+            cal.minute_offset_by_sessions(minute, 1)
+            assert mock_ptm.call_count == 2
+            assert mock_pt.call_count == 0
+
+            cal.minute_offset_by_sessions(minute, -1)
+            assert mock_ptm.call_count == 3
+            assert mock_pt.call_count == 0
+
+            cal.sessions_minutes(session, end_session)
+            assert mock_pd.call_count == 2
+            assert mock_ps.call_count == 4
+            assert mock_pt.call_count == 0
 
 
 class TestCalendarRegistration:

@@ -1147,7 +1147,10 @@ class ExchangeCalendar(ABC):
         """
         if _parse:
             session = parse_session(self, session)
-        return self.session_open(session), self.session_close(session)
+        return (
+            self.session_open(session, _parse=False),
+            self.session_close(session, _parse=False),
+        )
 
     def session_break_start_end(
         self, session: Session, _parse: bool = True
@@ -1167,7 +1170,10 @@ class ExchangeCalendar(ABC):
         """
         if _parse:
             session = parse_session(self, session)
-        return self.session_break_start(session), self.session_break_end(session)
+        return (
+            self.session_break_start(session, _parse=False),
+            self.session_break_end(session, _parse=False),
+        )
 
     def _get_session_minute_from_nanos(
         self, session: Session, nanos: np.ndarray, _parse: bool
@@ -1229,7 +1235,7 @@ class ExchangeCalendar(ABC):
         """
         if _parse:
             session = parse_session(self, session)
-        return bool(pd.notna(self.session_break_start(session)))
+        return bool(pd.notna(self.session_break_start(session, _parse=False)))
 
     def next_session(self, session: Session, _parse: bool = True) -> pd.Timestamp:
         """Return session that immediately follows a given session.
@@ -1296,7 +1302,7 @@ class ExchangeCalendar(ABC):
             Trading minutes for `session`.
         """
         first, last = self.session_first_last_minute(session, _parse=_parse)
-        return self.minutes_in_range(start=first, end=last)
+        return self.minutes_in_range(start=first, end=last, _parse=False)
 
     def session_offset(
         self, session: Session, count: int, _parse: bool = True
@@ -2041,7 +2047,7 @@ class ExchangeCalendar(ABC):
         """
         if _parse:
             minute = parse_trading_minute(self, minute)
-        idx = self._get_minute_idx(minute) + count
+        idx = self._get_minute_idx(minute, _parse=False) + count
         if idx >= len(self.minutes_nanos):
             raise errors.RequestedMinuteOutOfBounds(self, too_early=False)
         if idx < 0:
@@ -2082,16 +2088,20 @@ class ExchangeCalendar(ABC):
 
         if count > 0:
             try:
-                target_session = self.minute_to_future_session(minute, abs(count))
+                target_session = self.minute_to_future_session(
+                    minute, abs(count), _parse=False
+                )
             except errors.RequestedSessionOutOfBounds:
                 raise errors.RequestedMinuteOutOfBounds(self, too_early=False) from None
         else:
             try:
-                target_session = self.minute_to_past_session(minute, abs(count))
+                target_session = self.minute_to_past_session(
+                    minute, abs(count), _parse=False
+                )
             except errors.RequestedSessionOutOfBounds:
                 raise errors.RequestedMinuteOutOfBounds(self, too_early=True) from None
 
-        base_session = self.minute_to_session(minute)
+        base_session = self.minute_to_session(minute, _parse=False)
         day_offset = (minute.normalize() - base_session.tz_localize(UTC)).days
 
         minute = target_session.replace(hour=minute.hour, minute=minute.minute)
@@ -2413,9 +2423,9 @@ class ExchangeCalendar(ABC):
         start, end = self._parse_start_end_dates(start, end, _parse)
         start = self.date_to_session(start, "next", _parse=False)
         end = self.date_to_session(end, "previous", _parse=False)
-        first_minute = self.session_first_minute(start)
-        last_minute = self.session_last_minute(end)
-        return self.minutes_in_range(first_minute, last_minute)
+        first_minute = self.session_first_minute(start, _parse=False)
+        last_minute = self.session_last_minute(end, _parse=False)
+        return self.minutes_in_range(first_minute, last_minute, _parse=False)
 
     def sessions_minutes_count(
         self, start: Date, end: Date, _parse: bool = True
