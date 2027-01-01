@@ -17,7 +17,7 @@ class TestXBOMCalendar(ExchangeCalendarTestBase):
 
     @pytest.fixture
     def end_bound(self):
-        yield T("2026-12-31")
+        yield T("2027-12-31")
 
     @pytest.fixture
     def max_session_hours(self):
@@ -40,6 +40,7 @@ class TestXBOMCalendar(ExchangeCalendarTestBase):
             "1998-10-21",
             "1998-10-22",
             "1998-11-04",
+            "2013-11-15",
             "2017-01-26",
             "2017-02-24",
             "2017-03-13",
@@ -54,6 +55,8 @@ class TestXBOMCalendar(ExchangeCalendarTestBase):
             "2017-12-25",
             "2024-01-22",
             "2025-05-01",
+            "2027-01-26",
+            "2027-10-29",
         ]
 
     @pytest.fixture
@@ -63,8 +66,11 @@ class TestXBOMCalendar(ExchangeCalendarTestBase):
             "1999-01-01",
             "2001-01-01",
             "2004-01-01",
-            # Special trading session on Saturday, January 20, 2024.
+            "2013-11-14",
+            # Special weekend trading sessions
+            "2015-02-28",
+            "2020-02-01",
             "2024-01-20",
-            # Special trading session on Saturday, February 1, 2025.
             "2025-02-01",
+            "2026-02-01",
         ]

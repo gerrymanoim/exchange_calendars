@@ -73,6 +73,15 @@ UAENationalDayDay2 = Holiday("UAE National Day (Day 2)", month=12, day=3)
 #   Arafah (Haj) Day: 26 May 2026; Eid Al Adha: 27-29 May 2026; Hijri New
 #   Year: 16 Jun 2026; Prophet Muhammad's Birthday: 25 Aug 2026.
 #
+# 2027 (Dubai Clear Circular No: DClear/2026/14, "Trading and Settlement
+# Holidays for the Calendar Year 2027 for the Securities Market (Excluding
+# Derivatives contracts)",
+# https://assets.dfm.ae/docs/default-source/dubai-clear/circulars/resolution-no-dclear-2026-14-trading-and-settlement-holidays-2027-securities-market-en.pdf):
+#   Eid Al Fitr: 9-11 Mar 2027; Eid Al Adha: 17-18 May 2027 (16 May 2027
+#   fell on the Sunday weekend, as did Hijri New Year, 6 Jun 2027; Arafah
+#   Day, 15 May 2027, and Prophet's Birthday, 14 Aug 2027, fell on the
+#   Saturday weekend).
+#
 # Islamic holidays are tentative and subject to change by DFM circular; this
 # list should be extended in step with DFM's future annual circulars as
 # `bound_max` is pushed forward.
@@ -116,6 +125,12 @@ AdHocHolidays = pd.to_datetime(
         "2026-05-29",
         "2026-06-16",
         "2026-08-25",
+        # 2027
+        "2027-03-09",
+        "2027-03-10",
+        "2027-03-11",
+        "2027-05-17",
+        "2027-05-18",
     ]
 )
 
@@ -151,7 +166,7 @@ class XDFMExchangeCalendar(ExchangeCalendar):
 
     @classmethod
     def bound_max(cls) -> pd.Timestamp:
-        return pd.Timestamp("2026-12-31")
+        return pd.Timestamp("2027-12-31")
 
     @property
     def regular_holidays(self):

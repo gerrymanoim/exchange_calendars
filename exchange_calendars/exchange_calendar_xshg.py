@@ -613,6 +613,25 @@ precomputed_shanghai_holidays = pd.to_datetime(
         "2026-10-05",
         "2026-10-06",
         "2026-10-07",
+        # 2027 holidays - https://www.sse.com.cn/disclosure/announcement/general/c/c_20261223_10841920.shtml
+        "2027-01-01",
+        "2027-02-05",
+        "2027-02-08",
+        "2027-02-09",
+        "2027-02-10",
+        "2027-02-11",
+        "2027-02-12",
+        "2027-04-05",
+        "2027-05-03",
+        "2027-05-04",
+        "2027-05-05",
+        "2027-06-09",
+        "2027-09-15",
+        "2027-10-01",
+        "2027-10-04",
+        "2027-10-05",
+        "2027-10-06",
+        "2027-10-07",
     ]
 )
 
@@ -627,7 +646,7 @@ class XSHGExchangeCalendar(PrecomputedExchangeCalendar):
     Close time: 15:00 Asia/Shanghai
 
     Due to the complexity around the Shanghai exchange holidays, we are
-    hardcoding a list of holidays covering 1999-2026, inclusive. There are
+    hardcoding a list of holidays covering 1999-2027, inclusive. There are
     no known early closes or late opens.
     """
 

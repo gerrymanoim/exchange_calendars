@@ -274,6 +274,7 @@ ConstitutionDay = Holiday(
     month=12,
     day=25,
     start_date="2025",
+    observance=nearest_workday,
 )
 
 chinese_new_year = chinese_new_year_offset(chinese_lunar_new_year_dates)
@@ -353,6 +354,8 @@ chinese_new_year_extras = pd.to_datetime(
         "2021-02-08",
         "2021-02-09",
         "2022-01-27",
+        "2022-02-04",  # Adjusted Holiday
+        "2023-01-18",  # No trading
         "2023-01-26",
         "2023-01-27",
         "2024-02-06",
@@ -360,21 +363,26 @@ chinese_new_year_extras = pd.to_datetime(
         "2025-01-23",
         "2025-01-24",
         "2026-02-20",
+        "2027-02-02",  # No trading
+        "2027-02-03",  # No trading
     ]
 )
 
 # Some abnormal observances of regularly observed holidays.
 extra_holidays = pd.to_datetime(
     [
+        "2027-04-06",  # Children's Day, observed after Tomb Sweeping Day
         "2026-02-12",  # No trading
         "2021-04-02",  # Women And Childrens Day
         "2020-04-02",  # Tomb Sweeping Day
         "2016-04-05",  # Tomb Sweeping Day
         "2012-12-31",  # New Year's Eve
         "2012-02-27",  # Peace Memorial Day
+        "2011-05-02",  # Labour Day
         "2009-01-02",  # New Year's Day
         "2006-10-09",  # National Day
         "2005-09-01",  # Bank Holiday
+        "2005-05-02",  # Labour Day
         "2018-04-06",  # Tomb Sweeping Day, https://www.dgpa.gov.tw/information?uid=41&pid=7488
         "2007-04-06",  # Tomb Sweeping Day
     ]
@@ -382,6 +390,11 @@ extra_holidays = pd.to_datetime(
 
 typhoons = pd.to_datetime(
     [
+        "2026-10-23",  # Typhoon Champi, https://www.twse.com.tw/staticFiles/news/news/tsecnews/8a8216d6a0fa351b01a16385573a0204.pdf
+        # The notices linked for the next two dates are those of TAIFEX (Taiwan Futures
+        # Exchange). TWSE's daily trading records confirm that TWSE was also closed.
+        "2026-07-10",  # Typhoon Bavi, https://www.taifex.com.tw/cht/11/newsDetail?newsType=1&idx=17137
+        "2024-10-31",  # Typhoon Kong-rey, https://www.taifex.com.tw/cht/11/newsDetail?newsType=1&idx=15446
         "2024-10-03",
         "2024-10-02",
         "2024-07-25",
@@ -429,8 +442,10 @@ class XTAIExchangeCalendar(ExchangeCalendar):
     - Labour Day (May 1)
     - Dragon Boat Festival (Lunar Calendar)
     - Mid-Autumn Festival (Lunar Calendar)
+    - Teachers' Day (Sep 28, from 2025)
     - National Day of the Republic of China (Oct 10)
-
+    - Taiwan Restoration Day (Oct 25, from 2025)
+    - Constitution Day (Dec 25, from 2025)
 
     Early Closes:
     - None
@@ -443,6 +458,23 @@ class XTAIExchangeCalendar(ExchangeCalendar):
     open_times = ((None, datetime.time(9)),)
 
     close_times = ((None, datetime.time(13, 30)),)
+
+    @property
+    def special_weekmasks(
+        self,
+    ) -> list[tuple[pd.Timestamp | None, pd.Timestamp, str]]:
+        """Include the two Saturday make-up sessions in 2018.
+
+        TODO: Add the Saturday make-up sessions prior to 2018.
+        """
+        # TWSE stopped trading on weekend make-up workdays on 2019-01-01.
+        # https://www.twse.com.tw/zh/about/company/history.html
+        return [
+            # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20180301
+            (pd.Timestamp("2018-03-26"), pd.Timestamp("2018-04-01"), "1111110"),
+            # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20181201
+            (pd.Timestamp("2018-12-17"), pd.Timestamp("2018-12-23"), "1111110"),
+        ]
 
     @property
     def regular_holidays(self):

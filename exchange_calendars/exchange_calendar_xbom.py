@@ -244,7 +244,7 @@ precomputed_bse_holidays = pd.to_datetime(
         "2013-10-16",
         "2013-11-03",
         "2013-11-04",
-        "2013-11-14",
+        "2013-11-15",  # https://www.thehindubusinessline.com/markets/nse-bse-change-muharram-holiday-to-nov-15/article23109186.ece
         "2013-11-17",
         "2013-12-25",
         "2014-01-26",
@@ -479,6 +479,17 @@ precomputed_bse_holidays = pd.to_datetime(
         "2026-11-10",
         "2026-11-24",
         "2026-12-25",
+        # https://www.bseindia.com/downloads/UploadDocs/Notices/20261222-8/20261222-8.pdf
+        "2027-01-26",  # Republic Day
+        "2027-03-10",  # Ramzan Id (Id-Ul-Fitr)
+        "2027-03-22",  # Holi
+        "2027-03-26",  # Good Friday
+        "2027-04-14",  # Dr. Babasaheb Ambedkar Jayanti
+        "2027-04-15",  # Shri Ram Navami
+        "2027-04-19",  # Shri Mahavir Jayanti
+        "2027-05-17",  # Bakri Id
+        "2027-06-16",  # Muharram
+        "2027-10-29",  # Diwali Laxmi Pujan
     ]
 )
 
@@ -491,7 +502,7 @@ class XBOMExchangeCalendar(PrecomputedExchangeCalendar):
     Close Time: 3:30 PM, Asia/Kolkata
 
     Due to the complexity around the BSE holidays, we are hardcoding a list
-    of holidays back to 1997, and forward through 2025. There are no known
+    of holidays back to 1997, and forward through 2027. There are no known
     early closes or late opens.
     """
 
@@ -513,10 +524,19 @@ class XBOMExchangeCalendar(PrecomputedExchangeCalendar):
          weekmasks that applies between dates.
         """
         return [
+            # Special trading session on Saturday, February 28, 2015
+            # https://www.bseindia.com/downloads/SPDJ_ANN/MediaReleasePDF/MediaReleaseSpecialTradingsession_20150224.pdf
+            (pd.Timestamp("2015-02-23"), pd.Timestamp("2015-03-01"), "1111110"),
+            # Special trading session on Saturday, February 1, 2020
+            # https://www.bseindia.com/downloads/SPDJ_ANN/MediaReleasePDF/1077559_MediaReleaseSpecialTradingSessionon20200201.pdf
+            (pd.Timestamp("2020-01-27"), pd.Timestamp("2020-02-02"), "1111110"),
             # Special trading session on Saturday, January 20, 2024.
             # https://www.bseindia.com/downloads/SPDJ_ANN/MediaReleasePDF/1470003_mediareleasespecialtradingsessionfors&pbseindices20240105.pdf
             (pd.Timestamp("2024-01-15"), pd.Timestamp("2024-01-21"), "1111110"),
             # Special trading session on Saturday, February 1, 2025
             # https://www.angelone.in/news/will-bse-and-nse-be-open-on-budget-day-feb-1
             (pd.Timestamp("2025-01-27"), pd.Timestamp("2025-02-02"), "1111110"),
+            # Special trading session on Sunday, February 1, 2026
+            # https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page=20260116-33
+            (pd.Timestamp("2026-01-26"), pd.Timestamp("2026-02-01"), "1111101"),
         ]

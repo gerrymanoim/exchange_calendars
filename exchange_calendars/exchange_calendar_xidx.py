@@ -53,6 +53,11 @@ class XIDXExchangeCalendar(ExchangeCalendar):
 
     Election holidays are also observed, as well as additional "common
     leave" days around many holidays.
+
+    References
+    ----------
+    Official source for trading holidays (valid as of December 2026):
+        https://www.idx.co.id/en/news/trading-holiday
     """
 
     name = "XIDX"
@@ -122,6 +127,7 @@ class XIDXExchangeCalendar(ExchangeCalendar):
             "2025-01-28",
             "2025-01-29",
             "2026-02-16",
+            "2027-02-05",
             # Common leave for Ascension Day.
             "2003-05-30",
             "2006-05-26",
@@ -133,6 +139,9 @@ class XIDXExchangeCalendar(ExchangeCalendar):
             "2003-08-18",
             "2006-08-18",
             "2008-08-18",
+            "2025-08-18",
+            # Common leave for Good Friday.
+            "2027-03-25",
             # Common leave for Christmas.
             "2002-12-24",
             "2002-12-26",
@@ -156,6 +165,7 @@ class XIDXExchangeCalendar(ExchangeCalendar):
             "2024-12-26",
             "2025-12-26",
             "2026-12-24",
+            "2027-12-24",
         ]
     )
 
@@ -306,6 +316,11 @@ class XIDXExchangeCalendar(ExchangeCalendar):
             "2026-03-20",
             "2026-03-23",
             "2026-03-24",
+            "2027-03-09",
+            "2027-03-10",
+            "2027-03-11",
+            "2027-03-12",
+            "2027-03-15",
         ]
     )
 
@@ -347,6 +362,8 @@ class XIDXExchangeCalendar(ExchangeCalendar):
             "2025-06-09",
             "2026-05-27",
             "2026-05-28",
+            "2027-05-17",
+            "2027-05-18",
         ]
     )
 
@@ -384,6 +401,7 @@ class XIDXExchangeCalendar(ExchangeCalendar):
             "2024-02-08",
             "2025-01-27",
             "2026-01-16",
+            "2027-01-05",
         ]
     )
 
@@ -441,6 +459,8 @@ class XIDXExchangeCalendar(ExchangeCalendar):
             "2024-05-24",
             "2025-05-12",
             "2025-05-13",
+            "2027-05-19",
+            "2027-05-20",
         ]
     )
 
@@ -473,6 +493,7 @@ class XIDXExchangeCalendar(ExchangeCalendar):
             "2025-03-28",
             "2026-03-18",
             "2026-03-19",
+            "2027-03-08",
         ]
     )
 
