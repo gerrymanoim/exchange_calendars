@@ -450,22 +450,43 @@ class ExchangeCalendarDispatcher:
             If True, old calendars will be overwritten on a name collision.
             If False, name collisions will raise an exception.
             Default is False.
+
+        Raises
+        ------
+        CalendarNameCollision
+            If ``force`` is False and ``alias`` is already registered.
+        InvalidCalendarName
+            If ``real_name`` does not resolve to a registered calendar.
+        CyclicCalendarAlias
+            If registering ``alias`` would create a cycle in calendar
+            aliases.
         """
+        if not force and self.has_calendar(alias):
+            raise CalendarNameCollision(calendar_name=alias)
+
+        if not self.has_calendar(real_name):
+            raise InvalidCalendarName(calendar_name=real_name)
+
+        # Ensure that the new alias does not create a cycle and resolves to a
+        # registered calendar before mutating state.
+        seen = [alias]
+        target = real_name
+        while True:
+            if target in seen:
+                seen.append(target)
+                raise CyclicCalendarAlias(cycle=" -> ".join(repr(k) for k in seen))
+            if target not in self._aliases:
+                break
+            seen.append(target)
+            target = self._aliases[target]
+
+        if not self.has_calendar(target):
+            raise InvalidCalendarName(calendar_name=target)
+
         if force:
             self.deregister_calendar(alias)
 
-        if self.has_calendar(alias):
-            raise CalendarNameCollision(calendar_name=alias)
-
         self._aliases[alias] = real_name
-
-        # Ensure that the new alias doesn't create a cycle, and back it out if
-        # we did.
-        try:
-            self.resolve_alias(alias)
-        except CyclicCalendarAlias:
-            del self._aliases[alias]
-            raise
 
     def resolve_alias(self, name: str):
         """Resolve an alias to cononcial name of corresponding calendar.
@@ -549,6 +570,9 @@ class ExchangeCalendarDispatcher:
         """
         If a calendar is registered with the given name, it is de-registered.
 
+        Any aliases that directly or transitively target ``name`` are also
+        deregistered.
+
         Parameters
         ----------
         name : str
@@ -557,6 +581,15 @@ class ExchangeCalendarDispatcher:
         self._calendars.pop(name, None)
         self._calendar_factories.pop(name, None)
         self._aliases.pop(name, None)
+
+        targets = {name}
+        while targets:
+            dependent_aliases = {
+                alias for alias, target in self._aliases.items() if target in targets
+            }
+            for alias in dependent_aliases:
+                del self._aliases[alias]
+            targets = dependent_aliases
 
     def clear_calendars(self):
         """
