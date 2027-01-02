@@ -179,10 +179,10 @@ class ExchangeCalendar(ABC):
     side : default: "left"
         Define which of session open/close and break start/end should
             be treated as a trading minute:
-        "left" - treat session open and break_start as trading minutes,
-            do not treat session close or break_end as trading minutes.
-        "right" - treat session close and break_end as trading minutes,
-            do not treat session open or break_start as trading minutes.
+        "left" - treat session open and break_end as trading minutes.
+            Do not treat session close or break_start as trading minutes.
+        "right" - treat session close and break_start as trading minutes.
+            Do not treat session open or break_end as trading minutes.
         "both" - treat all of session open, session close, break_start
             and break_end as trading minutes.
         "neither" - treat none of session open, session close,
