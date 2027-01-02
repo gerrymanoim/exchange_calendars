@@ -325,8 +325,63 @@ def test_parse_date(date_mult, param_name):
     assert dt == pd.Timestamp("2021-06-05")
 
 
+@pytest.mark.parametrize(
+    "date, expected",
+    [
+        ("2022-01-03 00:00:00", pd.Timestamp("2022-01-03")),
+        ("2022-01-03 00:00:00.000000000", pd.Timestamp("2022-01-03")),
+        (pd.Timestamp("2022-01-03 00:00:00"), pd.Timestamp("2022-01-03")),
+        (0, pd.Timestamp("1970-01-01")),
+    ],
+)
+def test_parse_date_midnight_zero_subminute(date, expected, param_name):
+    assert m.parse_date(date, param_name, raise_oob=False) == expected
+
+
+@pytest.mark.parametrize(
+    "non_midnight",
+    [
+        "2022-01-03 00:00:01",
+        "2022-01-03 00:00:45",
+        "2022-01-03 00:00:59",
+        "2022-01-03 00:00:00.500",
+        "2022-01-03 00:00:00.000001",
+        "2022-01-03 00:00:00.000000001",
+        pd.Timestamp("2022-01-03 00:00:45"),
+        pd.Timestamp("2022-01-03 00:00:00.500"),
+        datetime.datetime(2022, 1, 3, 0, 0, 1),
+        datetime.datetime(2022, 1, 3, 0, 0, 0, 1),
+        1,
+        "2022-01-03 13:33:45",
+    ],
+)
+def test_parse_date_rejects_subminute_non_midnight(non_midnight, param_name):
+    expected_ts = pd.Timestamp(non_midnight)
+    error_msg = (
+        f"Parameter `{param_name}` parsed as '{expected_ts}' although a Date"
+        f" must have a time component of 00:00."
+    )
+    with pytest.raises(ValueError, match=re.escape(error_msg)):
+        m.parse_date(non_midnight, param_name, raise_oob=False)
+
+
+def test_parse_date_error_malformed(malformed, param_name):
+    expected_error = TypeError if isinstance(malformed, tuple) else ValueError
+    error_msg = re.escape(
+        f"Parameter `{param_name}` received as '{malformed}' although a Date or"
+        f" Minute must be passed as a pd.Timestamp or a valid single-argument"
+        f" input to pd.Timestamp."
+    )
+    with pytest.raises(expected_error, match=error_msg):
+        m.parse_date(malformed, param_name, raise_oob=False)
+
+
 def test_parse_date_errors(calendar, param_name, date_too_early, date_too_late):
     dt = pd.Timestamp("2021-06-02", tz=ZoneInfo("America/Chicago"))
+    with pytest.raises(ValueError, match="a Date must be timezone naive"):
+        m.parse_date(dt, param_name, raise_oob=False)
+
+    dt = pd.Timestamp("2021-06-02 00:00:45", tz=ZoneInfo("America/Chicago"))
     with pytest.raises(ValueError, match="a Date must be timezone naive"):
         m.parse_date(dt, param_name, raise_oob=False)
 
@@ -364,6 +419,11 @@ def test_parse_session(
 ):
     ts = m.parse_session(calendar, session, param_name)
     assert ts == pd.Timestamp(session)
+
+    with pytest.raises(
+        ValueError, match=r"a Date must have a time component of 00:00."
+    ):
+        m.parse_session(calendar, f"{session} 00:00:45", param_name)
 
     with pytest.raises(errors.NotSessionError, match="not a session of calendar"):
         m.parse_session(calendar, date, param_name)
