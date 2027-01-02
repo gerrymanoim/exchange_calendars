@@ -1578,7 +1578,8 @@ class ExchangeCalendar(ABC):
         Note: method differs from `is_trading_minute` and
         `is_open_on_minute` in that it does not consider if the market is
         open over an evaluated minute, but rather as at a specific
-        instance that can be of any resolution.
+        instance that can be of any resolution. The query is bounded by the
+        first scheduled open and last scheduled close.
 
         Parameters
         ----------
@@ -1594,7 +1595,7 @@ class ExchangeCalendar(ABC):
             Determines whether the exchange will be considered open or
             closed on a session's open, close, break-start and break-end:
 
-                "left" - treat exchange as open on session open and
+                "left" (default) - treat exchange as open on session open and
                 any break-end, treat as closed on session close and any
                 break-start.
 
@@ -1602,7 +1603,7 @@ class ExchangeCalendar(ABC):
                 any break-start, treat as closed on session open and any
                 break-end.
 
-                "both" (default) - treat exchange as open on all of session
+                "both" - treat exchange as open on all of session
                 open, close and any break-start and break-end.
 
                 "neither" - treat exchange as closed on all of session
@@ -1633,7 +1634,7 @@ class ExchangeCalendar(ABC):
         if ts.tz is not UTC:
             ts = ts.tz_localize(UTC) if ts.tz is None else ts.tz_convert(UTC)
 
-        if self._minute_oob(ts):
+        if not self.first_session_open <= ts <= self.last_session_close:
             raise errors.MinuteOutOfBounds(self, ts, "timestamp")
 
         op_left = operator.le if side in self._LEFT_SIDES else operator.lt
