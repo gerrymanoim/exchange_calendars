@@ -198,7 +198,7 @@ def parse_timestamp(  # noqa: C901, PLR0912
 
     ValueError
         If `timestamp` is not an acceptable single-argument input to
-        pd.Timestamp.
+        pd.Timestamp or parses to NaT.
 
     exchange_calendars.errors.MinuteOutOfBounds
         If `raise_oob` True and `timestamp` parses to a valid timestamp
@@ -219,6 +219,12 @@ def parse_timestamp(  # noqa: C901, PLR0912
             if isinstance(e, TypeError):
                 raise TypeError(msg) from e
             raise ValueError(msg) from e
+
+    if pd.isna(ts):
+        raise ValueError(
+            f"Parameter `{param_name}` received as '{timestamp}' although"
+            f" a Date or Minute cannot be NaT."
+        )
 
     if utc and ts.tz is not UTC:
         ts = ts.tz_localize(UTC) if ts.tz is None else ts.tz_convert(UTC)

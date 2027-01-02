@@ -232,6 +232,48 @@ def test_parse_timestamp_error_malformed(malformed, param_name, calendar):
         m.parse_timestamp(malformed, param_name, calendar)
 
 
+@pytest.mark.parametrize(
+    "nat_input",
+    [
+        pd.NaT,
+        "NaT",
+        "",
+        None,
+        np.datetime64("NaT", "ns"),
+        float("nan"),
+        pd.NA,
+    ],
+)
+def test_parse_timestamp_error_nat(nat_input, param_name, calendar):
+    error_msg = re.escape(
+        f"Parameter `{param_name}` received as '{nat_input}' although a Date or"
+        f" Minute cannot be NaT."
+    )
+    with pytest.raises(ValueError, match=error_msg) as exc_info:
+        m.parse_timestamp(nat_input, param_name, calendar)
+    assert type(exc_info.value) is ValueError
+
+    with pytest.raises(ValueError, match=error_msg) as exc_info:
+        m.parse_timestamp(nat_input, param_name, raise_oob=False, side="left")
+    assert type(exc_info.value) is ValueError
+
+    with pytest.raises(ValueError, match=error_msg) as exc_info:
+        m.parse_date(nat_input, param_name, calendar)
+    assert type(exc_info.value) is ValueError
+
+    with pytest.raises(ValueError, match=error_msg) as exc_info:
+        m.parse_date_or_minute(nat_input, param_name, calendar)
+    assert type(exc_info.value) is ValueError
+
+    with pytest.raises(ValueError, match=error_msg) as exc_info:
+        m.parse_session(calendar, nat_input, param_name)
+    assert type(exc_info.value) is ValueError
+
+    with pytest.raises(ValueError, match=error_msg) as exc_info:
+        m.parse_trading_minute(calendar, nat_input, param_name)
+    assert type(exc_info.value) is ValueError
+
+
 def test_parse_timestamp_error_oob(
     calendar, param_name, minute_too_early, minute_too_late
 ):
