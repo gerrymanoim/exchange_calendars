@@ -161,7 +161,7 @@ class TestXBSECalendar(ExchangeCalendarTestBase):
 
     @pytest.fixture
     def early_closes_sample_time(self):
-        yield pd.Timedelta(hours=14)
+        yield pd.Timedelta(hours=13, minutes=45)
 
     @pytest.fixture
     def non_early_closes_sample(self):
