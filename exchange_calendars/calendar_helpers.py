@@ -371,8 +371,9 @@ def parse_date(
     ts = parse_timestamp(date, param_name, raise_oob=False, side="left", utc=False)
 
     if ts.tz is not None:
+        tz = getattr(ts.tz, "key", str(ts.tz))
         raise ValueError(
-            f"Parameter `{param_name}` received with timezone defined as '{ts.tz.key}'"
+            f"Parameter `{param_name}` received with timezone defined as '{tz}'"
             f" although a Date must be timezone naive."
         )
 
