@@ -423,6 +423,42 @@ typhoons = pd.to_datetime(
     ]
 )
 
+# Saturday make-up workdays on which TWSE traded. The dates are those of every Saturday
+# in TWSE's daily trading records for January 2001 through December 2018. The records
+# are published by month, for example June 2017:
+# https://www.twse.com.tw/rwd/en/afterTrading/FMTQIK?date=20170601&response=json
+# Reference for the change to Saturday trading in 2001:
+# https://twse-regulation.twse.com.tw/TW/int/DAT01_print.aspx?FLCODE=FE063588
+# TWSE stopped trading on weekend make-up workdays on 2019-01-01:
+# https://www.twse.com.tw/en/about/company/history.html
+makeup_saturdays = pd.to_datetime(
+    [
+        "2006-10-14",
+        "2007-03-03",
+        "2007-04-14",
+        "2007-06-23",
+        "2007-09-29",
+        "2009-01-10",
+        "2009-01-17",
+        "2009-06-06",
+        "2010-02-06",
+        "2012-02-04",
+        "2012-03-03",
+        "2012-12-22",
+        "2013-02-23",
+        "2013-09-14",
+        "2014-12-27",
+        "2016-01-30",
+        "2016-06-04",
+        "2016-09-10",
+        "2017-02-18",
+        "2017-06-03",
+        "2017-09-30",
+        "2018-03-31",
+        "2018-12-22",
+    ]
+)
+
 
 class XTAIExchangeCalendar(ExchangeCalendar):
     """
@@ -463,18 +499,8 @@ class XTAIExchangeCalendar(ExchangeCalendar):
     def special_weekmasks(
         self,
     ) -> list[tuple[pd.Timestamp | None, pd.Timestamp, str]]:
-        """Include the two Saturday make-up sessions in 2018.
-
-        TODO: Add the Saturday make-up sessions prior to 2018.
-        """
-        # TWSE stopped trading on weekend make-up workdays on 2019-01-01.
-        # https://www.twse.com.tw/zh/about/company/history.html
-        return [
-            # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20180301
-            (pd.Timestamp("2018-03-26"), pd.Timestamp("2018-04-01"), "1111110"),
-            # https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20181201
-            (pd.Timestamp("2018-12-17"), pd.Timestamp("2018-12-23"), "1111110"),
-        ]
+        """Include the Saturday make-up sessions from 2006 through 2018."""
+        return [(date, date, "1111110") for date in makeup_saturdays]
 
     @property
     def regular_holidays(self):
