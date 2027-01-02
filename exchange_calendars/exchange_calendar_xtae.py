@@ -195,6 +195,8 @@ class XTAEExchangeCalendar(ExchangeCalendar):
             pd.Timestamp("2021-03-23"),
             # - 2022
             pd.Timestamp("2022-11-01"),
+            # - 2026
+            pd.Timestamp("2026-10-27"),
         ]
 
     @property
