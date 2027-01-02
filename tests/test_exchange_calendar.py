@@ -353,6 +353,39 @@ def test_days_at_time(day, day_offset, time_offset, tz, expected):
     assert result == expected
 
 
+def test_minute_offset_by_sessions_oob_too_early():
+    class LateFirstOpenCalendar(ExchangeCalendar):
+        name = "LFO"
+        tz = ZoneInfo("UTC")
+        open_times = (
+            (None, time(10, 0)),
+            ("2024-01-04", time(9, 0)),
+        )
+        close_times = ((None, time(16, 0)),)
+
+    # The first two sessions open at 10:00. Subsequent sessions open at 09:00.
+    cal = LateFirstOpenCalendar(start="2024-01-02", end="2024-01-05")
+
+    # Offsetting 09:00 back to 2024-01-03 stays within calendar bounds and rolls
+    # forwards to that session's first minute.
+    third_session_first_minute = cal.session_first_minute(cal.sessions[2])
+    assert cal.minute_offset_by_sessions(
+        third_session_first_minute, -1
+    ) == cal.session_first_minute(cal.sessions[1])
+
+    # Offsetting 09:00 back to the first session (2024-01-02) falls before the
+    # calendar's first trading minute and must raise RequestedMinuteOutOfBounds.
+    with pytest.raises(errors.RequestedMinuteOutOfBounds, match="before"):
+        cal.minute_offset_by_sessions(third_session_first_minute, -2)
+
+    # Verify the same boundary behaviour for a single-session offset into the
+    # first session.
+    cal_two = LateFirstOpenCalendar(start="2024-01-03", end="2024-01-05")
+    second_session_first_minute = cal_two.session_first_minute(cal_two.sessions[1])
+    with pytest.raises(errors.RequestedMinuteOutOfBounds, match="before"):
+        cal_two.minute_offset_by_sessions(second_session_first_minute, -1)
+
+
 def get_csv(name: str) -> pd.DataFrame:
     """Get csv file as DataFrame for given calendar `name`."""
     filename = name.replace("/", "-").lower() + ".csv"
@@ -3830,8 +3863,9 @@ class ExchangeCalendarTestBase:
             assert f(minute, 1) == ans.first_minutes[target_session]
 
         target_sessions = ans.sessions_next_open_earlier[-5:]
-        if ans.sessions[1] in sessions:  # guard against offset minute exceeding bound
-            sessions = sessions[sessions != ans.sessions[1]]
+        # guard against offset minute exceeding bound
+        if ans.sessions[0] in target_sessions:
+            target_sessions = target_sessions[target_sessions != ans.sessions[0]]
         for target_session in target_sessions:
             session = ans.get_next_session(target_session)  # previous open later
             minute = ans.first_minutes[session]
@@ -3858,6 +3892,14 @@ class ExchangeCalendarTestBase:
             for i in range(-2, 0):
                 with pytest.raises(errors.RequestedMinuteOutOfBounds, match="before"):
                     f(minute, i)
+
+        if ans.sessions[0] in ans.sessions_next_open_earlier:
+            with pytest.raises(errors.RequestedMinuteOutOfBounds, match="before"):
+                f(ans.first_minutes[ans.sessions[1]], -1)
+
+        if ans.sessions[-2] in ans.sessions_next_close_earlier:
+            with pytest.raises(errors.RequestedMinuteOutOfBounds, match="after"):
+                f(ans.last_minutes[ans.sessions[-2]], 1)
 
     # Tests for methods that evaluate or interrogate a range of minutes.
 
