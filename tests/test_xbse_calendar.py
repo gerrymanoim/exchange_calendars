@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from exchange_calendars.exchange_calendar_xbse import XBSEExchangeCalendar
@@ -12,12 +13,20 @@ class TestXBSECalendar(ExchangeCalendarTestBase):
 
     @pytest.fixture
     def max_session_hours(self):
-        # XBSE is open from 10:00 to 5:20PM on its longest trading day
+        # XBSE is open from 10:00 to 5:45PM on its longest trading day
         yield 7 + (3 / 4)
 
     @pytest.fixture
     def regular_holidays_sample(self):
         yield [
+            # Epiphany and Synaxis of St. John the Baptist (from 2024). Both dates
+            # of 2024 fell on a weekend.
+            "2025-01-06",
+            "2025-01-07",
+            "2026-01-06",
+            "2026-01-07",
+            "2027-01-06",
+            "2027-01-07",
             "2023-04-17",  # Orthodox Easter
             "2023-04-14",  # Good Friday
             "2021-01-01",  # New Year's Day
@@ -71,6 +80,19 @@ class TestXBSECalendar(ExchangeCalendarTestBase):
             "2008-06-16",
             "2013-06-24",
             "2016-06-20",
+            # Christmas Eve and New Year's Eve closures decided by the exchange
+            "2019-12-24",
+            "2019-12-31",
+            "2020-12-24",
+            "2020-12-31",
+            "2021-12-24",
+            "2021-12-31",
+            "2024-12-24",
+            "2024-12-31",
+            "2025-12-24",
+            "2025-12-31",
+            "2026-12-24",
+            "2026-12-31",
         ]
 
     @pytest.fixture
@@ -81,7 +103,6 @@ class TestXBSECalendar(ExchangeCalendarTestBase):
             # Second New Years Day on Saturday, Jan 2st
             "2021-01-04",
             # Christmas 25th, 26th both holidays, fall Saturday Sunday
-            "2021-12-24",
             "2021-12-27",
             # Labour Day on Saturday + Good Friday on Friday + Orthodox Easter on Monday
             "2021-04-29",
@@ -95,4 +116,63 @@ class TestXBSECalendar(ExchangeCalendarTestBase):
             # Assumption of Virgin Mary on Saturday
             "2020-08-14",
             "2020-08-17",
+            # Epiphany and Synaxis of St. John the Baptist, prior to 2024
+            "2021-01-06",
+            "2021-01-07",
+            "2022-01-06",
+            "2022-01-07",
+            "2023-01-06",
+            # Sessions either side of Epiphany and Synaxis of St. John the Baptist
+            "2024-01-05",
+            "2024-01-08",
+            "2025-01-08",
+            "2026-01-05",
+            "2026-01-08",
+            "2027-01-05",
+            "2027-01-08",
+            # Sessions around the Christmas Eve and New Year's Eve closures
+            "2019-12-23",
+            "2019-12-27",
+            "2019-12-30",
+            "2020-12-23",
+            "2020-12-30",
+            "2021-12-23",
+            "2021-12-30",
+            "2024-12-23",
+            "2024-12-27",
+            "2024-12-30",
+            "2025-12-23",
+            "2025-12-30",
+            "2026-12-23",
+            "2026-12-30",
+            # Christmas Eve and New Year's Eve both fell on a weekend
+            "2022-12-23",
+            "2022-12-30",
+            "2023-12-22",
+            "2023-12-29",
         ]
+
+    @pytest.fixture
+    def early_closes_sample(self):
+        yield [
+            "2018-12-24",
+            "2018-12-31",
+        ]
+
+    @pytest.fixture
+    def early_closes_sample_time(self):
+        yield pd.Timedelta(hours=13, minutes=45)
+
+    @pytest.fixture
+    def non_early_closes_sample(self):
+        yield [
+            # Sessions around the early closes of 2018
+            "2018-12-21",
+            "2018-12-27",
+            "2018-12-28",
+            "2019-01-03",
+        ]
+
+    @pytest.fixture
+    def non_early_closes_sample_time(self):
+        yield pd.Timedelta(hours=17, minutes=45)
