@@ -1489,6 +1489,234 @@ class TestTradingIndex:
         )
         assert not rtrn.empty
 
+    @pytest.mark.parametrize(
+        ("intervals", "closed"),
+        [
+            (True, "left"),
+            (True, "right"),
+            (False, "left"),
+            (False, "right"),
+            (False, "both"),
+            (False, "neither"),
+        ],
+    )
+    @pytest.mark.parametrize("force_close", [False, True])
+    def test_align_open_past_close(self, intervals, closed, force_close):
+        """Verify aligned opens past close yield empty indices."""
+
+        class ShortSessionCal(ExchangeCalendar):
+            name = "SHORT_SESSION"
+            tz = UTC
+            open_times = ((None, time(9, 40)),)
+            close_times = ((None, time(9, 50)),)
+
+        cal = ShortSessionCal(start="2024-01-02", end="2024-01-05")
+        rtrn = cal.trading_index(
+            "2024-01-02",
+            "2024-01-05",
+            "5min",
+            intervals=intervals,
+            closed=closed,
+            force_close=force_close,
+            align="30min",
+        )
+        assert rtrn.empty
+        if intervals:
+            assert isinstance(rtrn, pd.IntervalIndex)
+            assert rtrn.closed == closed
+        else:
+            assert isinstance(rtrn, pd.DatetimeIndex)
+
+    @pytest.mark.parametrize(
+        ("intervals", "closed"),
+        [
+            (True, "left"),
+            (True, "right"),
+            (False, "left"),
+            (False, "right"),
+            (False, "both"),
+            (False, "neither"),
+        ],
+    )
+    @pytest.mark.parametrize("force_close", [False, True])
+    def test_align_open_equals_close(self, intervals, closed, force_close):
+        """Verify aligned opens equal to close follow closed semantics."""
+
+        class MixedCal(ExchangeCalendar):
+            name = "MIXED_ALIGN_EQ"
+            tz = UTC
+            open_times = ((None, time(9, 40)),)
+            close_times = ((None, time(10, 10)),)
+
+            @property
+            def special_closes_adhoc(self):
+                return [(time(10, 0), pd.DatetimeIndex(["2024-01-02"]))]
+
+        def utc_dti(values: list[str]) -> pd.DatetimeIndex:
+            return pd.DatetimeIndex(values, tz=UTC).astype(
+                pd.DatetimeTZDtype("ns", UTC)
+            )
+
+        cal = MixedCal(start="2024-01-02", end="2024-01-04")
+        # Single session: aligned open (10:00) equals close (10:00).
+        single = cal.trading_index(
+            "2024-01-02",
+            "2024-01-02",
+            "5min",
+            intervals=intervals,
+            closed=closed,
+            force_close=force_close,
+            align="30min",
+        )
+        if not intervals and closed == "both":
+            expected_single = utc_dti(["2024-01-02 10:00"])
+            assert_index_equal(single, expected_single, check_freq=False)
+        else:
+            assert single.empty
+
+        # Mixed sessions: day 1 has aligned open equal to close, whilst day 2
+        # is not evenly divisible by period ("7min").
+        mixed = cal.trading_index(
+            "2024-01-02",
+            "2024-01-03",
+            "7min",
+            intervals=intervals,
+            closed=closed,
+            force_close=force_close,
+            align="30min",
+        )
+        day2_end = "2024-01-03 10:10" if force_close else "2024-01-03 10:14"
+        if intervals:
+            expected_mixed = pd.IntervalIndex.from_arrays(
+                utc_dti(["2024-01-03 10:00", "2024-01-03 10:07"]),
+                utc_dti(["2024-01-03 10:07", day2_end]),
+                closed=closed,
+            )
+        elif closed == "left":
+            expected_mixed = utc_dti(["2024-01-03 10:00", "2024-01-03 10:07"])
+        elif closed == "right":
+            expected_mixed = utc_dti(["2024-01-03 10:07", day2_end])
+        elif closed == "both":
+            expected_mixed = utc_dti(
+                [
+                    "2024-01-02 10:00",
+                    "2024-01-03 10:00",
+                    "2024-01-03 10:07",
+                    day2_end,
+                ]
+            )
+        else:
+            expected_mixed = utc_dti(["2024-01-03 10:07"])
+        assert_index_equal(mixed, expected_mixed, check_freq=False)
+
+    @pytest.mark.parametrize(
+        ("intervals", "closed"),
+        [
+            (True, "left"),
+            (True, "right"),
+            (False, "left"),
+            (False, "right"),
+            (False, "both"),
+            (False, "neither"),
+        ],
+    )
+    @pytest.mark.parametrize("force", [False, True])
+    def test_align_open_past_subsession_end(self, intervals, closed, force):
+        """Verify subsessions whose aligned start exceeds their end are omitted."""
+
+        def utc_dti(values: list[str]) -> pd.DatetimeIndex:
+            return pd.DatetimeIndex(values, tz=UTC).astype(
+                pd.DatetimeTZDtype("ns", UTC)
+            )
+
+        class ShortAmCal(ExchangeCalendar):
+            name = "SHORT_AM"
+            tz = UTC
+            open_times = ((None, time(9, 40)),)
+            break_start_times = ((None, time(9, 50)),)
+            break_end_times = ((None, time(9, 55)),)
+            close_times = ((None, time(11, 0)),)
+
+        cal_am = ShortAmCal(start="2024-01-02", end="2024-01-03")
+        rtrn_am = cal_am.trading_index(
+            "2024-01-02",
+            "2024-01-02",
+            "20min",
+            intervals=intervals,
+            closed=closed,
+            force=force,
+            align="30min",
+            align_pm=False,
+        )
+        pm_end = "2024-01-02 11:00" if force else "2024-01-02 11:15"
+        pm_left = [
+            "2024-01-02 09:55",
+            "2024-01-02 10:15",
+            "2024-01-02 10:35",
+            "2024-01-02 10:55",
+        ]
+        pm_right = [
+            "2024-01-02 10:15",
+            "2024-01-02 10:35",
+            "2024-01-02 10:55",
+            pm_end,
+        ]
+        if intervals:
+            expected_am = pd.IntervalIndex.from_arrays(
+                utc_dti(pm_left),
+                utc_dti(pm_right),
+                closed=closed,
+            )
+        elif closed == "left":
+            expected_am = utc_dti(pm_left)
+        elif closed == "right":
+            expected_am = utc_dti(pm_right)
+        elif closed == "both":
+            expected_am = utc_dti([*pm_left, pm_end])
+        else:
+            expected_am = utc_dti(pm_left[1:])
+        assert_index_equal(rtrn_am, expected_am, check_freq=False)
+
+        # Verify the PM subsession is omitted if aligned break_end exceeds close.
+        # No false IndicesOverlapError is raised against the skipped PM subsession.
+        class ShortPmCal(ExchangeCalendar):
+            name = "SHORT_PM"
+            tz = UTC
+            open_times = ((None, time(9, 0)),)
+            break_start_times = ((None, time(10, 0)),)
+            break_end_times = ((None, time(10, 5)),)
+            close_times = ((None, time(10, 10)),)
+
+        cal_pm = ShortPmCal(start="2024-01-02", end="2024-01-03")
+        rtrn_pm = cal_pm.trading_index(
+            "2024-01-02",
+            "2024-01-02",
+            "25min",
+            intervals=intervals,
+            closed=closed,
+            force=force,
+            align="1min",
+            align_pm="15min",
+        )
+        am_end = "2024-01-02 10:00" if force else "2024-01-02 10:15"
+        am_left = ["2024-01-02 09:00", "2024-01-02 09:25", "2024-01-02 09:50"]
+        am_right = ["2024-01-02 09:25", "2024-01-02 09:50", am_end]
+        if intervals:
+            expected_pm = pd.IntervalIndex.from_arrays(
+                utc_dti(am_left),
+                utc_dti(am_right),
+                closed=closed,
+            )
+        elif closed == "left":
+            expected_pm = utc_dti(am_left)
+        elif closed == "right":
+            expected_pm = utc_dti(am_right)
+        elif closed == "both":
+            expected_pm = utc_dti([*am_left, am_end])
+        else:
+            expected_pm = utc_dti(am_left[1:])
+        assert_index_equal(rtrn_pm, expected_pm, check_freq=False)
+
     def test_start_end_times(self, one_min, calendars):  # noqa: PLR0915
         """Test effect of passing start and/or end as a time.
 
