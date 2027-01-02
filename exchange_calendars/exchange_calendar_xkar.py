@@ -146,6 +146,9 @@ class XKARExchangeCalendar(ExchangeCalendar):
             "2023-04-21",
             "2024-04-05",
             "2025-03-28",
+            # PSX holiday calendar 2026 (notice PSX/N-89, 20 Jan 2026):
+            # Juma-Tul-Wida, last Friday of Ramadan, 1447 AH.
+            "2026-03-20",
         ]
     )
 
@@ -370,6 +373,9 @@ class XKARExchangeCalendar(ExchangeCalendar):
             "2024-09-17",
             "2025-09-05",
             "2025-09-06",
+            # PSX holiday calendar 2026 (notice PSX/N-89, 20 Jan 2026):
+            # 12th Rabi-ul-Awwal, 1448 AH.
+            "2026-08-25",
         ]
     )
 

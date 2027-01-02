@@ -34,6 +34,8 @@ class TestXKARCalendar(ExchangeCalendarTestBase):
     @pytest.fixture
     def adhoc_holidays_sample(self):
         yield [
+            # Juma-Tul-Wida 2026 (last Friday of Ramadan).
+            "2026-03-20",
             # Eid-ul-Azha 2026 public holidays (05-28 is covered by the
             # Youm-e-Takbeer rule).
             "2026-05-26",
@@ -41,6 +43,8 @@ class TestXKARCalendar(ExchangeCalendarTestBase):
             # Ashura 2026 (9th & 10th Muharram).
             "2026-06-25",
             "2026-06-26",
+            # Eid Milad-un-Nabi 2026 (12th Rabi-ul-Awwal).
+            "2026-08-25",
         ]
 
     @pytest.mark.parametrize(
