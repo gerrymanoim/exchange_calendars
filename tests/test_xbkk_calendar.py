@@ -66,6 +66,7 @@ class TestXBKKCalendar(ExchangeCalendarTestBase):
             "2010-08-13",  # Queen's B'day a Thursday, so Friday is a bridge day.
             "2016-05-06",  # Coronation Day a Thursday, so Friday is a bridge day.
             "2011-05-16",  # Vesak Day a Tuesday, so the Monday is a bridge day.
+            "2026-12-16",  # SET declared a special holiday.
         ]
 
     @pytest.fixture

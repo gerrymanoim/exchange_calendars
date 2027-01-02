@@ -53,6 +53,9 @@ class XBKKExchangeCalendar(ExchangeCalendar):
     Calendar for the Stock Exchange of Thailand in Bangkok.
     https://www.set.or.th/en/about/event-calendar/holiday
 
+    SET lists 16 December 2026 as a special holiday:
+    https://www.set.or.th/en/market/news-and-alert/newsdetails?id=108310100&symbol=PF
+
     Open Time: 10:00 AM, Indochina Time (ICT)
     Close Time: 4:30 PM, Indochina Time (ICT)
 
